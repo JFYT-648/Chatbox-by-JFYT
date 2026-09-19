@@ -13,16 +13,14 @@
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>Chatbox</title>
-    <!-- Google tag (gtag.js) -->
-    <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=G-B365F44W6E"
-    ></script>
-    <script
-      defer
-      data-domain="app.chatboxai.app"
-      src="https://plausible.midway.run/js/script.local.hash.manual.js"
-    ></script>
+    <!--
+      Telemetry loaders removed for this build: the gtag.js loader
+      (googletagmanager.com) and the Plausible loader (plausible.midway.run) were
+      fetched unconditionally on every launch, before any settings were read, so
+      no setting could have prevented the request. Their inline shims below stay
+      so the existing call sites keep working as local no-ops; every sender is
+      gated on `allowReportingAndTracking`, which now defaults to off.
+    -->
     <script>
       window.plausible =
         window.plausible ||

@@ -116,7 +116,9 @@ export function RemoteRetryModal({ opened, onClose, failedFiles, onSuccess }: Re
                       <Tooltip
                         label={
                           isLicenseError
-                            ? t('Sign in needed')
+                            ? t(
+                                'Server parsing needs the hosted Chatbox AI service, which this build does not include.'
+                              )
                             : getKnowledgeBaseFileErrorLabel(file.error, (key, options) =>
                                 String(options ? t(key, { limit: options.limit }) : t(key))
                               )

@@ -1,27 +1,15 @@
-import { ActionIcon, Button, Flex, Paper, Stack, Text } from '@mantine/core'
-import {
-  IconBrandAndroid,
-  IconBrandApple,
-  IconDeviceDesktop,
-  IconDeviceMobile,
-  IconDownload,
-  IconX,
-} from '@tabler/icons-react'
+import { ActionIcon, Flex, Paper, Stack, Text } from '@mantine/core'
+import { IconDeviceDesktop, IconDeviceMobile, IconX } from '@tabler/icons-react'
 import { useLocation } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
-import { buildChatboxUrl } from '@/packages/remote'
 import platform from '@/platform'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
-
-const IOS_APP_STORE_URL = 'https://apps.apple.com/app/chatbox-ai/id6471368056'
-const ANDROID_APK_URL = 'https://chatboxai.app/zh/install?download=android_apk'
+import { useSettingsStore } from '@/stores/settingsStore'
 
 export default function DesktopDownloadReminder() {
   const { t } = useTranslation()
   const location = useLocation()
-  const language = useLanguage()
   const isSmallScreen = useIsSmallScreen()
   const setSettings = useSettingsStore((state) => state.setSettings)
   const dismissed = useSettingsStore((state) => state.chatboxAIDesktopPromptDismissed)
@@ -84,44 +72,6 @@ export default function DesktopDownloadReminder() {
                 '1. Your chat history on web version can only be stored in the browser cache (unreliable - it may be cleaned by browser). \n2. MCP and Knowledge Base are currently supported on the desktop app only. '
               )}
             </Text>
-          )}
-
-          {isSmallScreen ? (
-            <Flex gap="xs">
-              <Button
-                size="compact-sm"
-                flex={1}
-                variant="light"
-                leftSection={<ScalableIcon icon={IconBrandApple} size={14} />}
-                onClick={() => platform.openLink(IOS_APP_STORE_URL)}
-              >
-                App Store
-              </Button>
-              <Button
-                size="compact-sm"
-                flex={1}
-                variant="light"
-                leftSection={<ScalableIcon icon={IconBrandAndroid} size={14} />}
-                onClick={() => platform.openLink(ANDROID_APK_URL)}
-              >
-                Android APK
-              </Button>
-            </Flex>
-          ) : (
-            <Button
-              size="compact-sm"
-              leftSection={<ScalableIcon icon={IconDownload} size={14} />}
-              className="mx-2"
-              onClick={() =>
-                platform.openLink(
-                  buildChatboxUrl(
-                    `/redirect_app/homepage/${language}?utm_source=web&utm_content=floating_desktop_prompt#download`
-                  )
-                )
-              }
-            >
-              {t('Download Desktop App')}
-            </Button>
           )}
         </Stack>
       </Paper>

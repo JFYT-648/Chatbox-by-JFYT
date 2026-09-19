@@ -75,28 +75,23 @@ export function WebSearchUnavailableBanner({ session }: { session: Session }) {
         <IconAlertCircle size={14} color="var(--chatbox-tint-warning)" className="shrink-0" />
         <Text size="xs" c="chatbox-secondary" truncate>
           {isSmallScreen
-            ? t('Web Search was skipped: sign in to Chatbox AI')
+            ? t('Web Search was skipped: Chatbox AI Search is not included in this build')
             : t(
-                'Web Search was skipped because Chatbox AI requires sign-in. Future searches in this chat will fail until you sign in or change providers.'
+                'Web Search was skipped because Chatbox AI Search is a hosted service this build does not include. Choose another Web Search provider to search the web in this chat.'
               )}
         </Text>
       </Flex>
       <Flex align="center" gap={4} className="shrink-0">
-        <Button h={24} px={10} radius={12} size="compact-xs" variant="light" onClick={() => navigateToSettings()}>
-          {isSmallScreen ? t('Sign in') : t('Sign in to Chatbox AI')}
+        <Button
+          h={24}
+          px={10}
+          radius={12}
+          size="compact-xs"
+          variant="light"
+          onClick={() => navigateToSettings('/web-search')}
+        >
+          {t('Web Search settings')}
         </Button>
-        {!isSmallScreen && (
-          <Button
-            h={24}
-            px={8}
-            radius={12}
-            size="compact-xs"
-            variant="subtle"
-            onClick={() => navigateToSettings('/web-search')}
-          >
-            {t('Web Search settings')}
-          </Button>
-        )}
         <ActionIcon variant="subtle" size={22} radius="xl" aria-label={t('Close')} onClick={dismiss}>
           <IconX size={13} />
         </ActionIcon>

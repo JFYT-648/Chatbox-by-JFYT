@@ -92,47 +92,15 @@ export class AppUpdater {
     }
   }
 
+  // biome-ignore lint/suspicious/useAwait: stays async so the existing `this.tryUpdate().catch(...)` call sites keep working
   async tryUpdate() {
-    if (this.isChecking) {
-      log.info('auto_updater: check already in progress, skipping')
-      return null
-    }
-
-    this.isChecking = true
-    try {
-      const feedUrls = [
-        'https://chatboxai.app/api/auto_upgrade',
-        'https://api.chatboxai.app/api/auto_upgrade',
-        'https://api.ai-chatbox.com/api/auto_upgrade',
-        'https://api.chatboxapp.xyz/api/auto_upgrade',
-        'https://api.chatboxai.com/api/auto_upgrade',
-      ]
-
-      const settings = getSettings()
-      autoUpdater.channel = settings.betaUpdate ? 'beta' : 'latest'
-      autoUpdater.allowDowngrade = false
-
-      let lastError: Error | null = null
-      for (const url of feedUrls) {
-        try {
-          autoUpdater.setFeedURL(url)
-          // Suppress error events from failed URLs — only the final error matters
-          this.suppressError = true
-          const result = await autoUpdater.checkForUpdates()
-          this.suppressError = false
-          return result
-        } catch (e) {
-          lastError = e instanceof Error ? e : new Error(String(e))
-          log.error(`auto_updater: attempt failed: ${url}. `, e)
-        }
-      }
-      this.suppressError = false
-      // All URLs failed — throw so callers handle it (don't return null, which would be misread as "no update")
-      if (lastError) throw lastError
-      return null
-    } finally {
-      this.isChecking = false
-      this.suppressError = false
-    }
+    // This build ships without a release channel of its own, and the upstream
+    // feeds belong to the official Chatbox distribution. Leaving the check on
+    // meant `autoDownload` + `autoInstallOnAppQuit` would silently replace this
+    // build with the official one on the next quit, restoring every surface this
+    // fork removes. Distributing updates is the packager's responsibility (point
+    // electron-builder's `publish` config at your own channel and re-enable this).
+    log.info('auto_updater: disabled in this build, skipping update check')
+    return null
   }
 }

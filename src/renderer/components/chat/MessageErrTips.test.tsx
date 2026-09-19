@@ -5,12 +5,19 @@ import { TestId } from '@shared/automation/testids'
 import { MESSAGE_ERROR_CODES } from '@shared/models/errors'
 import type { ChatboxAILicenseDetail, ChatboxAIPlanType, Message, Session } from '@shared/types'
 import { afterEach, expect, test, vi } from 'vitest'
+// Imported for its side effect: mocking a module below keeps the eager i18n init
+// that used to arrive through the router out of the graph, and `Trans` renders
+// empty text when no i18n instance is initialized.
+import '@/i18n'
 import { settingsStore } from '@/stores/settingsStore'
 import { fireEvent, render, screen } from '@/test-utils'
 import MessageErrTips from './MessageErrTips'
 
 const platformMocks = vi.hoisted(() => ({
   openLink: vi.fn(),
+}))
+const settingsNavigationMocks = vi.hoisted(() => ({
+  navigateToSettings: vi.fn(),
 }))
 const trackingMocks = vi.hoisted(() => ({
   trackTokenExhaustedCard: vi.fn(),
@@ -30,6 +37,10 @@ vi.mock('@/platform', () => ({
 
 vi.mock('@/analytics/token-exhausted-card', () => ({
   trackTokenExhaustedCard: trackingMocks.trackTokenExhaustedCard,
+}))
+
+vi.mock('@/modals/settings-navigation', () => ({
+  navigateToSettings: settingsNavigationMocks.navigateToSettings,
 }))
 
 vi.mock('@/app/renderer-application', async (importOriginal) => {
@@ -88,6 +99,7 @@ const proPlusLicenseDetail: ChatboxAILicenseDetail = {
 
 afterEach(() => {
   platformMocks.openLink.mockReset()
+  settingsNavigationMocks.navigateToSettings.mockReset()
   trackingMocks.trackTokenExhaustedCard.mockReset()
   trackingMocks.useSession.mockReset()
   trackingMocks.useSession.mockReturnValue({ session: undefined, isFetched: false })
@@ -164,13 +176,18 @@ test.each([
   expect(trackingMocks.trackTokenExhaustedCard).toHaveBeenCalledOnce()
   expect(trackingMocks.trackTokenExhaustedCard).toHaveBeenCalledWith('exposure', expectedContext)
 
-  fireEvent.click(screen.getByRole('button', { name: action === 'buy_token' ? 'Buy expansion pack' : 'Upgrade plan' }))
+  // No purchase CTA survives: the card offers local settings instead, and the
+  // recorded legacy action only feeds the analytics payload.
+  expect(screen.queryByRole('button', { name: 'Buy expansion pack' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Upgrade plan' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open Model Provider Settings' }))
 
   expect(trackingMocks.trackTokenExhaustedCard).toHaveBeenCalledTimes(2)
   expect(trackingMocks.trackTokenExhaustedCard).toHaveBeenLastCalledWith('click', expectedContext)
-  expect(platformMocks.openLink).toHaveBeenCalledWith(
-    'https://chatboxai.app/redirect_app/view_more_plans/en?utm_source=app&utm_content=msg_quota_exhausted'
-  )
+  // The hosted Chatbox AI service is not part of this build, so the card's action
+  // leads to local provider settings instead of the chatboxai.app purchase page.
+  expect(platformMocks.openLink).not.toHaveBeenCalled()
+  expect(settingsNavigationMocks.navigateToSettings).toHaveBeenCalledWith('/provider')
 })
 
 test('renders file preprocessing errors as generic backend errors instead of OCR quota cards', () => {

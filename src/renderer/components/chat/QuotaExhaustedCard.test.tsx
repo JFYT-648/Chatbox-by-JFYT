@@ -26,46 +26,58 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('QuotaExhaustedCard', () => {
-  test('renders a normal status card and dispatches the upgrade action', () => {
-    const onUpgrade = vi.fn()
+  test('renders a status card with a local settings action and no purchase CTA', () => {
+    const onAction = vi.fn()
     render(
       <MantineProvider>
-        <QuotaExhaustedCard kind="quota-exhausted" action="upgrade-plan" onAction={onUpgrade} />
+        <QuotaExhaustedCard kind="quota-exhausted" action="upgrade-plan" onAction={onAction} />
       </MantineProvider>
     )
 
     expect(screen.getByRole('status')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade plan' }))
-    expect(onUpgrade).toHaveBeenCalledOnce()
+
+    // The hosted service this state came from is not part of this build, so the
+    // card offers local settings instead of a plan purchase.
+    expect(screen.getByText('Chatbox AI service is unavailable')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'This message came from the hosted Chatbox AI service, which this build does not include. Nothing was billed for it here.'
+      )
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Upgrade plan' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Buy expansion pack' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Model Provider Settings' }))
+    expect(onAction).toHaveBeenCalledOnce()
   })
 
-  test('offers an expansion pack after Pro+ quota is exhausted', () => {
-    const onAction = vi.fn()
+  test('says the same thing regardless of which legacy quota action was recorded', () => {
     render(
       <MantineProvider>
-        <QuotaExhaustedCard kind="quota-exhausted" action="buy-expansion-pack" onAction={onAction} />
+        <QuotaExhaustedCard kind="quota-exhausted" action="buy-expansion-pack" onAction={vi.fn()} />
       </MantineProvider>
     )
 
     expect(
-      screen.getByText('Your quota for the current period is used up. Buy an expansion pack to continue.')
+      screen.getByText(
+        'This message came from the hosted Chatbox AI service, which this build does not include. Nothing was billed for it here.'
+      )
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Buy expansion pack' }))
-    expect(onAction).toHaveBeenCalledOnce()
   })
 
-  test('uses daily-reset copy for Free quota exhaustion', () => {
+  test('reports the free quota state without promising a daily reset', () => {
     render(
       <MantineProvider>
         <QuotaExhaustedCard kind="free-quota-exhausted" action="upgrade-plan" onAction={vi.fn()} />
       </MantineProvider>
     )
 
-    expect(screen.getByText(/Free points reset daily/)).toBeTruthy()
+    expect(screen.queryByText(/Free points reset daily/)).toBeNull()
+    expect(screen.getByText('Chatbox AI service is unavailable')).toBeTruthy()
   })
 
-  test('explains Chatbox AI OCR quota exhaustion and opens OCR model settings', () => {
+  test('explains the OCR case and opens OCR model settings', () => {
     const onConfigureOcr = vi.fn()
     render(
       <MantineProvider>
@@ -78,12 +90,13 @@ describe('QuotaExhaustedCard', () => {
       </MantineProvider>
     )
 
-    expect(screen.getByText(/uses Chatbox AI OCR to process images/)).toBeTruthy()
+    expect(screen.getByText('Chatbox AI OCR is unavailable')).toBeTruthy()
+    expect(screen.getByText(/Choose another OCR model in settings/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'OCR model settings' }))
     expect(onConfigureOcr).toHaveBeenCalledOnce()
   })
 
-  test('uses daily-reset copy for free Chatbox AI OCR quota exhaustion', () => {
+  test('uses the same OCR copy for the free OCR variant', () => {
     render(
       <MantineProvider>
         <QuotaExhaustedCard
@@ -95,7 +108,7 @@ describe('QuotaExhaustedCard', () => {
       </MantineProvider>
     )
 
-    expect(screen.getByText(/today's free OCR points are used up/)).toBeTruthy()
-    expect(screen.getByText(/Free points reset daily/)).toBeTruthy()
+    expect(screen.getByText('Chatbox AI OCR is unavailable')).toBeTruthy()
+    expect(screen.queryByText(/Free points reset daily/)).toBeNull()
   })
 })

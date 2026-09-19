@@ -39,7 +39,10 @@ export function createDefaultSettings(): Settings {
     fontSize: 14,
     spellCheck: true,
     defaultPrompt: DEFAULT_SYSTEM_PROMPT,
-    allowReportingAndTracking: true,
+    // Opt-in rather than opt-out: this build does not phone home. The flag still
+    // gates every sender (GA, Sentry, Plausible), so a user who wants error
+    // reports back can turn it on in Settings > General.
+    allowReportingAndTracking: false,
     hasExpiredLicense: false,
     chatboxAIDesktopPromptDismissed: false,
     enableMarkdownRendering: true,

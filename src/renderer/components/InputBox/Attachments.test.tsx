@@ -28,7 +28,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('FileMiniCard session attachment failure', () => {
-  test('shows the available action for a missing Chatbox AI account license', async () => {
+  test('explains the missing Chatbox AI parser and keeps the retry action', async () => {
     const onErrorClick = vi.fn()
     render(
       <MantineProvider>
@@ -43,12 +43,13 @@ describe('FileMiniCard session attachment failure', () => {
       </MantineProvider>
     )
 
-    expect(screen.getByText('Sign in needed')).toBeTruthy()
+    expect(screen.getByText('Needs Chatbox AI')).toBeTruthy()
     fireEvent.pointerMove(screen.getByText('lecture.pdf').parentElement as HTMLElement)
     const tooltip = await screen.findByRole('tooltip')
-    expect(tooltip.textContent).toContain('Sign in to Chatbox AI')
-    expect(tooltip.textContent).not.toContain('choose a different document parser')
-    fireEvent.click(screen.getByRole('button', { name: 'lecture.pdf: Sign in needed' }))
+    // No sign-in prompt: the hosted parser is not part of this build.
+    expect(tooltip.textContent).not.toContain('Sign in to Chatbox AI')
+    expect(tooltip.textContent).toContain('needs the hosted Chatbox AI parser')
+    fireEvent.click(screen.getByRole('button', { name: 'lecture.pdf: Needs Chatbox AI' }))
     expect(onErrorClick).toHaveBeenCalledOnce()
   })
 

@@ -11,18 +11,22 @@ describe('builtinSkills', () => {
     ])
   })
 
-  it('includes Chatbox product information skill', () => {
+  // The skill keeps its name (settings default it on, and tools-builder gates the
+  // chatbox_cli toolset on it) but no longer points at the upstream product's
+  // pricing/discovery pages, which this build does not have.
+  it('keeps the app-operator half and drops the upstream product half', () => {
     const skill = builtinSkills.find((item) => item.metadata.name === 'chatbox-product-info')
 
     expect(skill).toBeDefined()
-    expect(skill?.metadata.description).toContain('pricing')
-    expect(skill?.body).toContain('https://chatboxai.app/llms.txt')
-    expect(skill?.body).toContain('https://chatboxai.app/pricing.md')
     expect(skill?.body).toContain('["settings", "get", "<key>"]')
     expect(skill?.body).not.toContain('["settings", "set"')
     expect(skill?.body).toContain('guide the user to change it manually')
     expect(skill?.body).toContain('["chats", "read", "<session-id>"]')
     expect(skill?.body).toContain('automated user-role notification')
+
+    expect(skill?.body).not.toContain('chatboxai.app')
+    expect(skill?.body).not.toContain('pricing.md')
+    expect(skill?.metadata.description).not.toContain('pricing')
   })
 
   it('keeps data analysis aligned with the sandbox harness', () => {

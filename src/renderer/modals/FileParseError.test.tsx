@@ -123,30 +123,31 @@ describe('FileParseError', () => {
     mockPlatform.isDesktopLike = true
   })
 
-  test('lets desktop users switch parsers when Chatbox AI parsing has no account license', async () => {
+  test('lets desktop users switch parsers when the Chatbox AI parser is required', async () => {
     showFileParseError('chatbox_ai_parser_license_key_required', 'lecture.pdf')
 
     expect(await screen.findByText('File: lecture.pdf')).toBeTruthy()
-    const openSettings = screen.getByText('Sign in to Chatbox AI')
     const documentParser = screen.getByText('document parser')
-    expect(openSettings.tagName).toBe('BUTTON')
     expect(documentParser.tagName).toBe('BUTTON')
 
-    fireEvent.click(openSettings)
+    // The hosted Chatbox AI parser is not part of this build, so the message
+    // points at the parser setting rather than a sign-in.
+    expect(screen.queryByText('Sign in to Chatbox AI')).toBeNull()
 
-    expect(mockNavigateToSettings).toHaveBeenCalledWith('/chatbox-ai')
+    fireEvent.click(documentParser)
+    expect(mockNavigateToSettings).toHaveBeenCalledWith('/document-parser')
   })
 
-  test.each(['web', 'mobile'])(
-    'only prompts %s users to sign in because no alternative parser is available',
-    async (type) => {
-      mockPlatform.type = type
-      mockPlatform.isDesktopLike = false
-      showFileParseError('chatbox_ai_parser_license_key_required', 'lecture.pdf')
+  test.each(['web', 'mobile'])('tells %s users the parser is unavailable, with no sign-in prompt', async (type) => {
+    mockPlatform.type = type
+    mockPlatform.isDesktopLike = false
+    showFileParseError('chatbox_ai_parser_license_key_required', 'lecture.pdf')
 
-      expect(await screen.findByText('File: lecture.pdf')).toBeTruthy()
-      expect(screen.getByText('Sign in to Chatbox AI').tagName).toBe('BUTTON')
-      expect(screen.queryByText('document parser')).toBeNull()
-    }
-  )
+    expect(await screen.findByText('File: lecture.pdf')).toBeTruthy()
+    expect(
+      screen.getByText('This file needs the hosted Chatbox AI parser, which this build does not include.')
+    ).toBeTruthy()
+    expect(screen.queryByText('Sign in to Chatbox AI')).toBeNull()
+    expect(screen.queryByText('document parser')).toBeNull()
+  })
 })

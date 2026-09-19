@@ -8,18 +8,13 @@ import { IconCheck, IconChevronDown, IconChevronUp, IconCopy, IconLanguage, Icon
 import type React from 'react'
 import { useCallback, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { trackJkClickEvent } from '@/analytics/jk'
-import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { ChatboxAIErrorMessage } from '@/components/common/ChatboxAIErrorMessage'
-import LinkTargetBlank from '@/components/common/Link'
 import { AppTooltip as Tooltip } from '@/components/ui/tooltip'
 import { useCopied } from '@/hooks/useCopied'
 import { navigateToSettings } from '@/modals/settings-navigation'
-import { buildChatboxUrl } from '@/packages/remote'
 import { translateTexts } from '@/packages/translation'
-import platform from '@/platform'
 import * as settingActions from '@/stores/settingActions'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
+import { useLanguage } from '@/stores/settingsStore'
 import type { MessageErrorPresentation } from './message-error-presentation'
 
 const MAX_CHARS = 200
@@ -134,15 +129,10 @@ function ErrorTip({ presentation, model }: { presentation: GenericPresentation; 
                 }
               />
             ),
-            LinkToLicensePricing: (
-              <LinkTargetBlank
-                className="!font-bold !text-gray-700 hover:!text-blue-600 transition-colors"
-                href={buildChatboxUrl(
-                  `/redirect_app/advanced_url_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_bad_provider`
-                )}
-              />
-            ),
-            a: <a href={buildChatboxUrl(`/redirect_app/faqs/${settingActions.getLanguage()}`)} target="_blank" />,
+            // Purchase slot: this build has no Chatbox AI license to sell, so the
+            // sentence around it renders as plain text instead of linking to the
+            // chatboxai.app checkout page.
+            LinkToLicensePricing: <span />,
           }}
         />
       )
@@ -170,15 +160,8 @@ function ErrorTip({ presentation, model }: { presentation: GenericPresentation; 
       return (
         <Trans
           i18nKey="unknown error tips"
-          components={[
-            <a
-              key="a"
-              href={buildChatboxUrl(
-                `/redirect_app/faqs/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_error_unknown`
-              )}
-              target="_blank"
-            />,
-          ]}
+          // The FAQ slot used to open chatboxai.app; the sentence stays as plain text.
+          components={[<span key="0" />]}
         />
       )
   }
@@ -192,7 +175,6 @@ export function GenericMessageError(props: {
 }) {
   const { msg, presentation, onRetry, isBubbleLayout } = props
   const { t } = useTranslation()
-  const licenseKey = useSettingsStore((state) => state.licenseKey)
   const language = useLanguage()
   const [expanded, setExpanded] = useState(false)
   const [translation, setTranslation] = useState<{ source: string; text: string } | null>(null)
@@ -306,33 +288,6 @@ export function GenericMessageError(props: {
             </div>
           )}
         </>
-      )}
-      {!licenseKey && msg.aiProvider !== ModelProviderEnum.ChatboxAI && (
-        <div className="mt-3 pt-3 border-t border-red-200 dark:border-red-800/30 text-right">
-          <Tooltip
-            label={t(
-              'If you have never had a license before, you can claim it after logging in on the official website.'
-            )}
-            withArrow
-            multiline
-            maw={240}
-            position="bottom-end"
-            styles={{ tooltip: { backgroundColor: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(4px)' } }}
-          >
-            <span
-              className="text-sm font-medium text-blue-600 cursor-pointer hover:text-blue-700 hover:underline transition-colors"
-              onClick={() => {
-                trackJkClickEvent(JK_EVENTS.FREE_LICENSE_CLAIM_CLICK, {
-                  pageName: JK_PAGE_NAMES.CHAT_PAGE,
-                  content: 'chat_error',
-                })
-                platform.openLink('https://chatboxai.app/login')
-              }}
-            >
-              {t('Chatbox AI free trial available')} →
-            </span>
-          </Tooltip>
-        </div>
       )}
     </div>
   )

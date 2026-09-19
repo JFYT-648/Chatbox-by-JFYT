@@ -3,7 +3,7 @@ import { SystemProviders } from '@shared/defaults'
 import type { KnowledgeBase, ProviderModelInfo } from '@shared/types'
 import type { DocumentParserConfig, DocumentParserType } from '@shared/types/settings'
 import { parseKnowledgeBaseModelString } from '@shared/utils/knowledge-base-model-parser'
-import { IconAlertTriangle, IconInfoCircle, IconLogin, IconPlus } from '@tabler/icons-react'
+import { IconAlertTriangle, IconInfoCircle, IconPlus, IconSettings } from '@tabler/icons-react'
 import compact from 'lodash/compact'
 import flatten from 'lodash/flatten'
 import type React from 'react'
@@ -16,7 +16,6 @@ import { navigateToSettings } from '@/modals/settings-navigation'
 import * as remote from '@/packages/remote'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
-import { useAuthInfoStore } from '@/stores/authInfoStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
 import { ScalableIcon } from '../common/ScalableIcon'
@@ -120,9 +119,6 @@ const KnowledgeBasePage: React.FC = () => {
   const [showCreate, setShowCreate] = useState(false)
   const licenseKey = useSettingsStore((state) => state.licenseKey)
   const customProviders = useSettingsStore((state) => state.customProviders)
-  const accessToken = useAuthInfoStore((state) => state.accessToken)
-  const refreshToken = useAuthInfoStore((state) => state.refreshToken)
-  const isLoggedIn = !!(accessToken && refreshToken)
 
   const [newEmbeddingModel, setNewEmbeddingModel] = useState<string | null>(null)
   const [newRerankModel, setNewRerankModel] = useState<string | null>(null)
@@ -543,21 +539,21 @@ const KnowledgeBasePage: React.FC = () => {
               variant="light"
               color="orange"
               icon={<IconAlertTriangle size={16} />}
-              title={t('Sign in to Chatbox AI')}
+              title={t('Chatbox AI knowledge base unavailable')}
             >
               <Text size="sm">
                 {t(
-                  'Your Chatbox AI knowledge base requires an active login. Please sign in to Chatbox AI to use this knowledge base.'
+                  'This knowledge base uses the hosted Chatbox AI service, which this build does not include. Configure a model provider and create a new knowledge base with a custom embedding model.'
                 )}
               </Text>
               <Group mt="sm">
                 <Button
                   size="xs"
                   variant="light"
-                  leftSection={<IconLogin size={14} />}
-                  onClick={() => navigateToSettings('chatbox-ai')}
+                  leftSection={<IconSettings size={14} />}
+                  onClick={() => navigateToSettings('provider')}
                 >
-                  {t('Log in to Chatbox AI')}
+                  {t('Open Model Provider Settings')}
                 </Button>
               </Group>
             </Alert>
@@ -609,12 +605,8 @@ const KnowledgeBasePage: React.FC = () => {
                             isProviderAvailable={() => canUseChatboxAIProvider}
                             type="embedding"
                             t={t}
-                            unavailableTooltip={
-                              !isLoggedIn
-                                ? String(t('Sign in to Chatbox AI to use this knowledge base'))
-                                : String(t('Provider unavailable'))
-                            }
-                            onUnavailableClick={!isLoggedIn ? () => navigateToSettings('chatbox-ai') : undefined}
+                            unavailableTooltip={String(t('Chatbox AI is not available in this build'))}
+                            onUnavailableClick={() => navigateToSettings('provider')}
                           />
                         </>
                       ) : (

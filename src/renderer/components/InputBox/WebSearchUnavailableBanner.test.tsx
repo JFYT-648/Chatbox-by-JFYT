@@ -222,10 +222,8 @@ describe('WebSearchUnavailableBanner', () => {
     )
 
     expect(screen.getByRole('status')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Chatbox AI' }))
     fireEvent.click(screen.getByRole('button', { name: 'Web Search settings' }))
-    expect(mocks.navigateToSettings).toHaveBeenNthCalledWith(1)
-    expect(mocks.navigateToSettings).toHaveBeenNthCalledWith(2, '/web-search')
+    expect(mocks.navigateToSettings).toHaveBeenCalledWith('/web-search')
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('status')).toBeNull()

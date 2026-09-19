@@ -82,9 +82,17 @@ directories:
 extraResources:
   - ./assets/**
 
+# Release channel.
+#
+# Upstream this pointed at the official Chatbox bucket
+# (bucket: chatbox, endpoint: ...r2.cloudflarestorage.com, path: /releases), so a
+# `--publish always` run would have pushed this fork's artifacts into the upstream
+# release channel — and, with the updater enabled, installed them back over the
+# official build.
+#
+# Nothing is published from this build. Point `url` at your own update host and
+# re-enable the check in src/main/app-updater.ts before shipping auto-updates.
 publish:
-  - provider: s3
-    bucket: chatbox
-    endpoint: https://208624959c9d215edea0720162a740c1.r2.cloudflarestorage.com
-    path: /releases
+  - provider: generic
+    url: https://example.invalid/chatbox-custom/releases
     channel: ${env.UPDATE_CHANNEL}

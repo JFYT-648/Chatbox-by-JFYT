@@ -1255,7 +1255,7 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
               label={t('Web Search')}
               subtitle={
                 webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                  ? (t('Sign in required') ?? undefined)
+                  ? (t('Unavailable in this build') ?? undefined)
                   : webSearchConfigurationIssue
                     ? (t('Setup required') ?? undefined)
                     : webBrowsingMode
@@ -1314,22 +1314,19 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
                 <Stack gap={3} className="min-w-0">
                   <Text size="xs" c="chatbox-secondary" className="leading-snug">
                     {webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                      ? t('Chatbox AI Search needs sign-in. Web Search will be skipped while this setting is on.')
+                      ? t(
+                          'Chatbox AI Search is a hosted service this build does not include. Web Search will be skipped while this setting is on.'
+                        )
                       : t('The selected Web Search provider needs to be configured before it can run.')}
                   </Text>
                   <UnstyledButton
                     className="w-fit text-xs font-semibold text-[var(--chatbox-tint-brand)]"
                     onClick={() => {
                       onClose()
-                      navigateToSettings(
-                        webSearchConfigurationIssue === 'chatbox-ai-sign-in' ? undefined : '/web-search'
-                      )
+                      navigateToSettings('/web-search')
                     }}
                   >
-                    {webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                      ? t('Sign in to Chatbox AI')
-                      : t('Open Web Search settings')}{' '}
-                    →
+                    {t('Open Web Search settings')} →
                   </UnstyledButton>
                 </Stack>
               </Flex>

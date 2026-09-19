@@ -8,11 +8,8 @@ import {
 import { IconAlertCircle } from '@tabler/icons-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
-import LinkTargetBlank from '@/components/common/Link'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { navigateToSettings } from '@/modals/settings-navigation'
-import { trackingEvent } from '@/packages/event'
-import { buildChatboxUrl } from '@/packages/remote'
 import platform from '@/platform'
 import {
   isSessionAttachmentRagAuthError,
@@ -21,7 +18,6 @@ import {
   SESSION_ATTACHMENT_RAG_REQUIRES_KNOWLEDGE_BASE_ERROR,
   SESSION_ATTACHMENT_RAG_REQUIRES_TOOL_USE_MODEL_ERROR,
 } from '@/stores/sessionAttachmentRagErrors'
-import * as settingActions from '@/stores/settingActions'
 import { getFileParseErrorI18nKey } from '@/utils/file-parse-error'
 
 interface FileParseErrorProps {
@@ -63,7 +59,7 @@ const FileParseError = NiceModal.create(({ errorCode, fileName }: FileParseError
       return (
         <Text>
           {t(
-            'This large file needs Chatbox AI to finish indexing. Sign in to Chatbox AI, then retry this file. If you do not want to use Chatbox AI, remove the file and upload a smaller attachment instead.'
+            'Indexing this large file needs the hosted Chatbox AI service, which this build does not include. Choose a local document parser in settings, or remove the file and upload a smaller attachment instead.'
           )}
         </Text>
       )
@@ -115,26 +111,16 @@ const FileParseError = NiceModal.create(({ errorCode, fileName }: FileParseError
               className="cursor-pointer border-0 bg-transparent p-0 underline font-semibold text-blue-600 hover:text-blue-700"
               onClick={() => {
                 onClose()
-                navigateToSettings('/chatbox-ai')
+                // Chartbox AI's hosted parser is not part of this build; the model
+                // provider list is where a parser-capable provider gets configured.
+                navigateToSettings('/provider')
               }}
             />
           ),
           OpenExtensionSettingButton: <span />,
-          OpenMorePlanButton: (
-            <a
-              className="cursor-pointer underline font-semibold text-blue-600 hover:text-blue-700"
-              onClick={() => {
-                platform.openLink(
-                  buildChatboxUrl(
-                    `/redirect_app/view_more_plans/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-                  )
-                )
-                trackingEvent('click_view_more_plans_button_from_file_parse_error', {
-                  event_category: 'user',
-                })
-              }}
-            />
-          ),
+          // Upsell slots: this build has nothing to sell, so the surrounding copy
+          // renders as plain text instead of linking out to chatboxai.app.
+          OpenMorePlanButton: <span />,
           OpenDocumentParserSettingButton: (
             <button
               type="button"
@@ -145,21 +131,9 @@ const FileParseError = NiceModal.create(({ errorCode, fileName }: FileParseError
               }}
             />
           ),
-          LinkToHomePage: <LinkTargetBlank href="https://chatboxai.app" />,
-          LinkToAdvancedFileProcessing: (
-            <LinkTargetBlank
-              href={buildChatboxUrl(
-                `/redirect_app/advanced_file_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-              )}
-            />
-          ),
-          LinkToAdvancedUrlProcessing: (
-            <LinkTargetBlank
-              href={buildChatboxUrl(
-                `/redirect_app/advanced_url_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-              )}
-            />
-          ),
+          LinkToHomePage: <span />,
+          LinkToAdvancedFileProcessing: <span />,
+          LinkToAdvancedUrlProcessing: <span />,
         }}
       />
     )

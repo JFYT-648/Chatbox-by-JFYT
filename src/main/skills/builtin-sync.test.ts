@@ -32,11 +32,24 @@ describe('syncBuiltinSkills', () => {
   beforeEach(() => {
     userDataRoot.current = fs.mkdtempSync(path.join(os.tmpdir(), 'chatbox-builtin-skills-'))
     loggerWarn.mockClear()
+    // Remote sync is opt-in in this build; these cases cover the sync path itself
+    // (path-traversal guards, hash ordering), so they opt in explicitly.
+    process.env.CHATBOX_ALLOW_REMOTE_SKILL_SYNC = '1'
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    delete process.env.CHATBOX_ALLOW_REMOTE_SKILL_SYNC
     fs.rmSync(userDataRoot.current, { recursive: true, force: true })
+  })
+
+  it('does not touch the network unless explicitly opted in', async () => {
+    delete process.env.CHATBOX_ALLOW_REMOTE_SKILL_SYNC
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(syncBuiltinSkills()).resolves.toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('syncs multi-file skills and matches backend hash order', async () => {

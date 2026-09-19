@@ -21,8 +21,10 @@ describe('defaults', () => {
     expect(result.messageLayout).toBe('bubble')
   })
 
-  it('settings() returns allowReportingAndTracking as true', () => {
-    expect(settings().allowReportingAndTracking).toBe(true)
+  // This build ships with telemetry off by default; the switch in Settings >
+  // General can turn error reporting back on.
+  it('settings() returns allowReportingAndTracking as false', () => {
+    expect(settings().allowReportingAndTracking).toBe(false)
   })
 
   it('uses default interface colors for legacy settings', () => {

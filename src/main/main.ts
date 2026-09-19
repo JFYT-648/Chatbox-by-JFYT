@@ -875,6 +875,12 @@ ipcMain.handle('relaunch', () => {
 })
 
 ipcMain.handle('analysticTrackingEvent', (event, dataJson) => {
+  // The renderer wrapper already checks this, but the send itself must not depend
+  // on the caller having done so: this handler is the last point before a request
+  // leaves the machine for google-analytics.com.
+  if (!getSettings().allowReportingAndTracking) {
+    return
+  }
   const data = JSON.parse(dataJson)
   analystic.event(data.name, data.params).catch((e) => {
     log.error('analystic_tracking_event', e)

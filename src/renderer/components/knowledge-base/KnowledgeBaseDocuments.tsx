@@ -42,8 +42,6 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { trackJkClickEvent } from '@/analytics/jk'
-import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { bucketPlausibleCount } from '@/analytics/plausible'
 import { AppTooltip as Tooltip } from '@/components/ui/tooltip'
 import { useKnowledgeBaseFiles, useKnowledgeBaseFilesActions, useKnowledgeBaseFilesCount } from '@/hooks/knowledge-base'
@@ -624,19 +622,25 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
               limit: KNOWLEDGE_BASE_MAX_PARSED_CONTENT_SIZE_LABEL,
             })
           : isLicenseError
-            ? t('Sign in needed')
+            ? t(
+                'Parsing this file requires the hosted Chatbox AI parser, which this build does not include. Retry it with the local parser or switch the document parser in settings.'
+              )
             : error || t('Processing failed')
         const isRemoteParser = parserType === 'mineru' || parserType === 'chatbox-ai'
         const statusPill = (
           <Pill size="xs" c={isRemoteParser ? 'orange' : 'gray'} className="cursor-help">
-            {isLicenseError ? t('Sign in needed') : getParserLabel()}
+            {isLicenseError ? t('Unavailable in this build') : getParserLabel()}
           </Pill>
         )
         return (
           <Flex gap={4} align="center">
             <Tooltip label={errorLabel} multiline w={300} withArrow position="top">
               {isLicenseError && error && fileName ? (
-                <KnowledgeBaseFileErrorButton errorCode={error} fileName={fileName} label={t('Sign in needed')}>
+                <KnowledgeBaseFileErrorButton
+                  errorCode={error}
+                  fileName={fileName}
+                  label={t('Unavailable in this build')}
+                >
                   {statusPill}
                 </KnowledgeBaseFileErrorButton>
               ) : (
@@ -853,7 +857,7 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
               </Box>
             )}
 
-            {/* Failed files banner - show Chatbox AI suggestion only for local parser failures */}
+            {/* Failed files banner - server parsing stays available for local parser failures */}
             {shouldShowChatboxAISuggestion && (
               <Alert variant="light" color="yellow" p="sm">
                 <Flex gap="xs" align="center" justify="space-between">
@@ -864,36 +868,6 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
                     <Button size="xs" variant="light" onClick={() => setShowRemoteRetryModal(true)}>
                       {t('Use server parsing')}
                     </Button>
-                    <Tooltip
-                      label={t(
-                        'If you have never had a license before, you can claim it after logging in on the official website.'
-                      )}
-                      withArrow
-                      multiline
-                      maw={240}
-                      position="bottom-end"
-                      styles={{
-                        tooltip: {
-                          backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                          backdropFilter: 'blur(4px)',
-                        },
-                      }}
-                    >
-                      <Text
-                        size="xs"
-                        c="dimmed"
-                        className="cursor-pointer hover:text-blue-500 transition-colors"
-                        onClick={() => {
-                          trackJkClickEvent(JK_EVENTS.FREE_LICENSE_CLAIM_CLICK, {
-                            pageName: JK_PAGE_NAMES.SETTING_PAGE,
-                            content: 'kb_error',
-                          })
-                          platform.openLink('https://chatboxai.app/login')
-                        }}
-                      >
-                        {t('Free trial available')} →
-                      </Text>
-                    </Tooltip>
                   </Stack>
                 </Flex>
               </Alert>

@@ -254,6 +254,6 @@ describe('tool call search result overflow', () => {
     )
 
     expect(screen.getByRole('status')).toBeTruthy()
-    expect(screen.getByText('Web Search was not run: sign in to use Chatbox AI Search')).toBeTruthy()
+    expect(screen.getByText('Web Search was not run: Chatbox AI Search is not included in this build')).toBeTruthy()
   })
 })

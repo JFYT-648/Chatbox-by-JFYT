@@ -282,12 +282,37 @@ function buildMetadataFromDetail(detail: RemoteSkillDetail): SkillMetadata {
 }
 
 /**
- * 从后端拉取内置 skill manifest，按内容 hash 对比本地快照，差异项下载内容并覆盖本地快照。
- * 任何网络/解析失败都静默保留现有快照（绝不清空），保证内置 skill 永远可用。
- * @returns 是否有快照被更新
+ * Remote built-in skill sync is off in this build.
+ *
+ * Upstream it pulled a manifest from api.chatboxai.app on every launch and
+ * overwrote the local snapshot with whatever the backend served, so the skill
+ * set — and the instructions the agent follows — were remotely controlled at
+ * runtime. This build ships a fixed set instead.
+ *
+ * The sync path is kept (and still covered by `builtin-sync.test.ts`, which
+ * exercises its path-traversal guards and hash ordering) behind an explicit
+ * opt-in so a future maintainer can re-enable it deliberately rather than by
+ * accident. Nothing sets this variable in a normal run.
+ */
+const ALLOW_REMOTE_SKILL_SYNC_ENV = 'CHATBOX_ALLOW_REMOTE_SKILL_SYNC'
+
+function isRemoteSkillSyncEnabled(): boolean {
+  return process.env[ALLOW_REMOTE_SKILL_SYNC_ENV] === '1'
+}
+
+/**
+ * Seeds the bundled built-in skills, then — only when explicitly opted in —
+ * refreshes them from the backend by content hash. Failures never clear the local
+ * snapshot, so the bundled skills are always available offline.
+ * @returns whether the snapshot was updated
  */
 export async function syncBuiltinSkills(lang?: string): Promise<boolean> {
   ensureBuiltinSeeded()
+
+  if (!isRemoteSkillSyncEnabled()) {
+    log.info('syncBuiltinSkills: remote sync disabled in this build, using bundled seeds only')
+    return false
+  }
 
   const origin = getApiOrigin()
   const langQuery = lang ? `?lang=${encodeURIComponent(lang)}` : ''

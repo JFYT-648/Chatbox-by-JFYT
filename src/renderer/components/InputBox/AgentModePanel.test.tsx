@@ -448,17 +448,19 @@ describe('AgentModePanel capability availability', () => {
     )
   })
 
-  test('explains that built-in Web Search needs sign-in without changing the enabled switch', () => {
+  test('explains that built-in Web Search is unavailable in this build without changing the enabled switch', () => {
     renderPanel({ webBrowsingMode: true })
 
-    expect(screen.getByText('Sign in required')).toBeTruthy()
+    expect(screen.getByText('Unavailable in this build')).toBeTruthy()
     expect(
-      screen.getByText('Chatbox AI Search needs sign-in. Web Search will be skipped while this setting is on.')
+      screen.getByText(
+        'Chatbox AI Search is a hosted service this build does not include. Web Search will be skipped while this setting is on.'
+      )
     ).toBeTruthy()
     expect(screen.getByTestId(TestId.chat.webSearchToggle)).toHaveProperty('checked', true)
 
-    fireEvent.click(screen.getByRole('button', { name: /Sign in to Chatbox AI/ }))
-    expect(mocks.navigateToSettingsMock).toHaveBeenCalledWith(undefined)
+    fireEvent.click(screen.getByRole('button', { name: /Open Web Search settings/ }))
+    expect(mocks.navigateToSettingsMock).toHaveBeenCalledWith('/web-search')
   })
 
   test('allows selecting a Knowledge Base from Chat Mode', () => {

@@ -55,7 +55,6 @@ import SettingsModal from '@/modals/Settings'
 import { navigateToSettings } from '@/modals/settings-navigation'
 import { prefetchModelRegistry } from '@/packages/model-registry'
 import { getOS } from '@/packages/navigator'
-import * as remote from '@/packages/remote'
 import { sessionStartupRecovery, useSessionStartupLoadTarget } from '@/packages/session-startup-recovery'
 import PictureDialog from '@/pages/PictureDialog'
 import RemoteDialogWindow from '@/pages/RemoteDialogWindow'
@@ -203,9 +202,11 @@ function Root() {
       await Promise.all([initSettingsStore(), initOnboardingStore()])
       void prefetchModelRegistry()
 
-      const remoteConfig = await remote
-        .getRemoteConfig('setting_chatboxai_first')
-        .catch(() => ({ setting_chatboxai_first: false }) as RemoteConfig)
+      // Remote config is not fetched: the fetch hit api.chatboxai.app on every
+      // launch with no switch to turn it off, and its only consumer here is the
+      // post-update About dialog. The local default is used instead, which leaves
+      // that dialog closed.
+      const remoteConfig = { setting_chatboxai_first: false } as Pick<RemoteConfig, 'setting_chatboxai_first'>
       setRemoteConfig(async (prev) => ({ ...(await prev), ...remoteConfig }))
 
       // Skip navigation checks on dev tools and the settings/mcp page.
