@@ -16,7 +16,9 @@ module.exports = async function notarizeMacos(context) {
 
     await notarize({
         tool: 'notarytool',
-        appBundleId: 'xyz.chatboxapp.app',
+        // Must match the macOS CFBundleIdentifier, which electron-builder derives
+        // from `appId` in electron-builder.yml.
+        appBundleId: context.packager.appInfo.id,
         appPath: `${appOutDir}/${appName}.app`,
         appleId: process.env.APPLE_ID,
         appleIdPassword: process.env.APPLE_ID_PASS,

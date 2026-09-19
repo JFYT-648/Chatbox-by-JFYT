@@ -1,5 +1,24 @@
-productName: Chatbox
-appId: xyz.chatboxapp.app
+# Packaging identity.
+#
+# Both values were inherited from upstream and are deliberately changed so this
+# build is a separate product from the official Chatbox:
+#
+# - `appId` is the Windows AppUserModelID and, via `UUID.v5(appId, ...)`, the
+#   NSIS installer's GUID. With the upstream id Windows treated the two as the
+#   same product, so installing this build would have replaced the official one.
+#   Only [A-Za-z0-9.-] survives electron-builder's CFBundleIdentifier filter
+#   (spaces become "-", everything else is silently dropped), so keep it to
+#   lowercase letters, digits, dots and hyphens.
+# - `productName` sets the default install directory ($PROGRAMFILES\<name>), the
+#   executable and uninstaller filenames, the shortcut name, and the Add/Remove
+#   Programs entry. It is used verbatim because it matches electron-builder's
+#   /^[-_+0-9a-zA-Z .]+$/ install-directory whitelist.
+#
+# The userData directory is NOT controlled here: it follows `productName` in
+# release/app/package.json (currently xyz.chatboxapp.ce, already separate from the
+# official xyz.chatboxapp.app).
+productName: Chatbox_by_JFYT
+appId: jfyt.chatbox.app
 asar: true
 asarUnpack:
   - "**/*.{node,dll}"
