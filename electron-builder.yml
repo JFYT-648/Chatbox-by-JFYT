@@ -78,6 +78,17 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  # Install for all users, so the target is $PROGRAMFILES64\<appId-ish name> rather
+  # than %LOCALAPPDATA%\Programs\<name>.
+  #
+  # This is not cosmetic: `getWindowsInstallationDirName()` only chooses the leaf
+  # directory NAME. The parent comes from the install mode, and with
+  # `perMachine: false` (the default for an assisted installer) NSIS takes
+  # `setInstallModePerUser`, i.e. %LOCALAPPDATA%\Programs. The installer still
+  # offers an all-users/current-user page in that case, but the current user is
+  # preselected. `perMachine: true` defines INSTALL_MODE_PER_ALL_USERS, which drops
+  # the choice page entirely and always resolves to C:\Program Files\<name>.
+  perMachine: true
   include: assets/installer.nsh
 
 linux:

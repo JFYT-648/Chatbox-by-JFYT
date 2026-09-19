@@ -125,7 +125,9 @@ Set-Location $repo
 
 **`appId` 字符规则**(`app-builder-lib/out/appInfo.js`):只保留 `A-Za-z0-9.-`,空格转 `-`,**其他字符静默删除**。别用下划线。
 
-**`productName` 决定安装目录名** —— electron-builder 的白名单是 `/^[-_+0-9a-zA-Z .]+$/`(含下划线),所以 `Chatbox_by_JFYT` 原样生效。
+**`productName` 决定安装目录的「名字」** —— electron-builder 的白名单是 `/^[-_+0-9a-zA-Z .]+$/`(含下划线),所以 `Chatbox_by_JFYT` 原样生效。
+
+⚠️ **但父目录不由它决定**,见「已知陷阱 5.8」—— 必须同时设 `nsis.perMachine: true`,否则默认落到 `%LOCALAPPDATA%\Programs\`。
 
 ### `719d2bf5` 深链协议 / 发布者 / 数据目录
 
@@ -196,9 +198,46 @@ src/renderer/stores/session/attachment-ownership.test.ts
 
 它**不登录也会**在挂载时请求 chatboxai.app 拉模型清单。现已 `enabled: false` 并返回空目录。改动它时注意保持这个性质。
 
-### 5.8 locale JSON 改写的安全做法
+### 5.8 安装目录由**两部分**决定,只看 `productName` 会判断错
+
+`getWindowsInstallationDirName()` 只决定叶目录的**名字**,**父目录**由安装模式决定:
+
+```nsis
+; multiUser.nsh
+StrCpy $INSTDIR "$0\${APP_FILENAME}"     ; $0 = $PROGRAMFILES64  → per-machine
+StrCpy $0 "$LocalAppData\Programs"       ; → per-user
+```
+
+`NsisTarget.js:435-443` 的映射:
+
+| `nsis.perMachine` | 定义的宏 | 结果 |
+|---|---|---|
+| `true` | `INSTALL_MODE_PER_ALL_USERS` | 无选择页,固定 `C:\Program Files\<name>`,UAC 提权 |
+| 未设(false) | `INSTALL_MODE_PER_ALL_USERS_REQUIRED`(因为 `!oneClick`) | **显示**"所有用户/仅为我"选择页,**默认选中「仅为我」** → `%LOCALAPPDATA%\Programs\<name>` |
+
+本项目设为 `perMachine: true`,所以是 `C:\Program Files\Chatbox_by_JFYT`。
+改这里之前请先跑 `verify-identity.cjs` 确认(`install mode` 一行会直接说明)。
+
+### 5.9 locale JSON 改写的安全做法
 
 14 个语言文件按英文源串为 key。手动追加 key 前**先做字节级 round-trip 校验**(`json.dumps(data, indent=2, ensure_ascii=False) + "\n"` 必须能完整复现原文件),否则会重排 1400+ 条无关条目。只需补 `en` / `zh-Hans` / `zh-Hant`,其余回退到 `en`(`fallbackLng: 'en'`)。
+
+### 5.10 URL 协议不由安装器注册 —— 卸载必须手动清
+
+`app.setAsDefaultProtocolClient()` 是在**应用运行时**写 `HKCU\Software\Classes\<scheme>` 的,NSIS 安装器完全不知道这件事。所以卸载器默认**不会**清理该键,结果留下一个**指向已删除 exe 的死协议处理器**,之后点 `<scheme>://` 链接必然失败。
+
+`assets/installer.nsh` 里已用 `customUnInstall` 宏处理:
+
+```nsis
+!macro customUnInstall
+  DeleteRegKey HKCU "Software\Classes\jfyt-chatbox"
+  DeleteRegKey HKLM "Software\Classes\jfyt-chatbox"
+!macroend
+```
+
+改协议名时**必须同时改这里**;`verify-identity.cjs` 的最后一项检查会交叉校验 `deep-link.ts` 与 `installer.nsh` 是否一致。
+
+另外要注意:`setAsDefaultProtocolClient` 只写 HKCU(即使进程已提权),所以 `HKLM` 那行通常是空操作,保留是为了应对将来以其他方式注册的情况。
 
 ---
 
@@ -214,9 +253,22 @@ src/renderer/stores/session/attachment-ownership.test.ts
 | `ocr.ps1` | Windows 内置 OCR(中英),用于本模型无法读图的场合 |
 | `capture-window.ps1` / `list-windows.ps1` | 枚举并抓取原生窗口,排查窗口可见性 |
 | `read-asar-pkg.mjs` | 不解包直接读 asar 内的 `package.json` |
-| `verify-identity.cjs` | **复现 electron-builder 自身的命名逻辑**,预测安装目录/exe 名/发布者/userData |
+| `verify-identity.cjs` | **复现 electron-builder 自身的命名逻辑**,预测安装目录/exe 名/发布者/userData + 交叉校验卸载脚本里的协议名 |
 | `find-in-binary.cjs` | 在二进制里查字符串(UTF-16LE / UTF-8),验证是否编译进安装包 |
+| `snapshot-install.ps1` | **快照安装/卸载会碰到的所有位置**(目录、注册表、协议、快捷方式、userData),两次快照 diff 就是残留清单 |
 | `install.ps1` | 一键装依赖(含工具链与镜像) |
+
+### 验证安装/卸载残留的正确方法
+
+```powershell
+$ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+& $ps -File .tools\tooling\snapshot-install.ps1 -Out .tools\evidence\before.txt
+# 安装 → 启动一次（协议注册发生在运行时）→ 卸载
+& $ps -File .tools\tooling\snapshot-install.ps1 -Out .tools\evidence\after.txt
+Compare-Object (Get-Content .tools\evidence\before.txt) (Get-Content .tools\evidence\after.txt)
+```
+
+静默安装/卸载:`Setup.exe /S`、`Uninstall <name>.exe /allusers /S`(需已提权的 shell,否则弹 UAC)。
 
 **改打包身份后请务必跑一遍** `verify-identity.cjs`。
 
@@ -238,15 +290,32 @@ src/renderer/stores/session/attachment-ownership.test.ts
 
 | 文件 | 说明 |
 |---|---|
-| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,x64 + arm64,233.7 MB |
+| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,233.7 MB |
 | `...Setup.exe.blockmap` | 增量更新用 |
 | `alpha.yml` | electron-builder 更新元数据 |
 
-SHA256:`7A6B476C2F25727D6B8CAEAE35BF0EC468091DC481AAD22EE26AE276C303BC30`
+SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 
-另:免安装版在 `release/build/win-unpacked/`(x64)与 `win-arm64-unpacked/`(arm64)。
+免安装版(x64)在 `release/build/win-unpacked/`;arm64 免安装版已删(安装包里仍含 arm64)。
 
-**实测已验证**:安装包内嵌发布者 `江风易天&DeepSeek`(UTF-16LE)且不含 `xyz.chatboxapp.app`;exe 版本信息 `CompanyName = 江风易天&DeepSeek`;运行免安装版会创建 `%APPDATA%\jfyt.chatbox.app`,日志显示 `URL Scheme registered: jfyt-chatbox://`,且无遥测/远程配置/技能同步/更新检查请求。
+### 完整安装/卸载实测结果(已跑通,不是静态推断)
+
+| 环节 | 结果 |
+|---|---|
+| 静默安装 `/S` | exit 0,11.9 s |
+| 安装目录 | `C:\Program Files\Chatbox_by_JFYT`(464 MB) |
+| per-user 回退位置 | **ABSENT** —— 证实 `perMachine: true` 生效 |
+| 控制面板条目 | `Chatbox_by_JFYT 1.23.3`,**Publisher = 江风易天&DeepSeek** |
+| 卸载 GUID | `61a0f78d-4458-5bd2-a2e1-afe26355fcad`(官方为 `bd4f3b30-…`)→ 独立产品 |
+| 快捷方式 | 公共桌面 + 开始菜单各一个 `Chatbox_by_JFYT.lnk` |
+| 与官方版共存 | ✅ 官方 `Chatbox 1.22.4` 条目/快捷方式/协议**全部未受影响** |
+| 启动日志 | `URL Scheme registered: jfyt-chatbox://`、技能远端同步已关、更新检查已关、**日志中零 `chatboxai.app` / `google-analytics` 字样** |
+| 静默卸载 | exit 0,3 s,安装目录清除 |
+| **卸载残留** | **与安装前快照逐行 diff 完全一致(零残留)**,含运行时注册的协议项 |
+
+证据文件:`.tools/evidence/install-before.txt` / `install-after.txt` / `install-after-uninstall-fixed.txt`。
+
+**注意**:`%APPDATA%\jfyt.chatbox.app` 在卸载后**会保留** —— 这是预期行为(卸载器不删用户数据,否则会丢配置与对话)。需要彻底清理时手动删除该目录。
 
 ---
 
@@ -254,8 +323,6 @@ SHA256:`7A6B476C2F25727D6B8CAEAE35BF0EC468091DC481AAD22EE26AE276C303BC30`
 
 | # | 事项 | 说明 |
 |---|---|---|
-| 1 | 窗口标题与品牌图标仍是官方的 | `src/renderer/index.html` 的 `<title>Chatbox</title>`、启动闪屏 logo、`assets/icon.*` |
+| 1 | 窗口标题与图标仍是官方的 | `src/renderer/index.html` 的 `<title>Chatbox</title>`、启动闪屏 logo、`assets/icon.*`。用户明确表示**暂不换图标** |
 | 2 | 安装包**未签名** | 需设 `SM_API_KEY` + `SM_KEYPAIR_NAME`(SSL.com eSigner);钩子 `custom_win_sign.js` 已就位。未签名时 Windows SmartScreen 会拦截提示 |
-| 3 | **未做过真实安装测试** | 默认安装目录 `C:\Program Files\Chatbox_by_JFYT`、注册表 `Publisher`、协议注册均只做了静态验证 |
-| 4 | `release/build/win-arm64-unpacked/`(466 MB) | 本机是 x64,若非分发 arm64 免安装版可删 |
-| 5 | `.tools/scratch/`(34 MB) | 一次性脚本与日志,待用户确认后删除 |
+| 3 | 发布渠道仍是占位 | `electron-builder.yml` 的 `publish` 指向 `example.invalid`,要分发前需改成自己的更新源并重新启用 `app-updater` |

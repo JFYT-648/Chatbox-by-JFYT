@@ -124,3 +124,17 @@ Var /GLOBAL pid
   
   Done:
 !macroend
+
+; The URL scheme is NOT registered by this installer: Electron registers it at
+; runtime through app.setAsDefaultProtocolClient(), which NSIS knows nothing
+; about. Uninstalling therefore used to leave HKCU\Software\Classes\<scheme>
+; behind, pointing at a deleted executable, so every later <scheme>:// click
+; failed. customUnInstall runs from the uninstall section before files are
+; removed.
+;
+; The scheme here must stay in sync with DEEP_LINK_SCHEME in
+; src/shared/deep-link.ts; .tools/tooling/verify-identity.cjs cross-checks them.
+!macro customUnInstall
+  DeleteRegKey HKCU "Software\Classes\jfyt-chatbox"
+  DeleteRegKey HKLM "Software\Classes\jfyt-chatbox"
+!macroend
