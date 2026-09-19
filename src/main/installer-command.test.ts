@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEEP_LINK_SCHEME } from '../shared/deep-link'
 import { getQuitAndInstallArguments, isQuitForInstallRequested, QUIT_FOR_INSTALL_ARGUMENT } from './installer-command'
 
 describe('isQuitForInstallRequested', () => {
@@ -8,7 +9,7 @@ describe('isQuitForInstallRequested', () => {
 
   it('does not treat normal launches or deep links as installer quit requests', () => {
     expect(isQuitForInstallRequested(['Chatbox.exe'])).toBe(false)
-    expect(isQuitForInstallRequested(['Chatbox.exe', 'chatbox://settings'])).toBe(false)
+    expect(isQuitForInstallRequested(['Chatbox.exe', `${DEEP_LINK_SCHEME}://settings`])).toBe(false)
   })
 })
 

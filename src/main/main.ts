@@ -30,6 +30,7 @@ import path from 'path'
 // @ts-expect-error - source-map-support doesn't have type definitions
 import * as sourceMapSupport from 'source-map-support'
 import type { ShortcutSetting } from 'src/shared/types'
+import { DEEP_LINK_DEV_SCHEME, DEEP_LINK_SCHEME, isDeepLinkUrl } from '../shared/deep-link'
 import { KNOWN_LOCAL_PARSER_ERROR_CODES } from '../shared/file-parse-errors'
 import { VIEW_IMAGE_MAX_READ_BYTES } from '../shared/tools/view-image'
 import { flushSentry, sentry } from './adapters/sentry'
@@ -235,8 +236,10 @@ const getAssetPath = (...paths: string[]): string => {
   return path.join(RESOURCES_PATH, ...paths)
 }
 
-// 开发环境使用 chatbox-dev:// 协议，避免和正式版冲突
-const PROTOCOL_SCHEME = process.defaultApp ? 'chatbox-dev' : 'chatbox'
+// Development uses a separate scheme so a dev run does not steal the packaged
+// app's handler. Both live in @shared/deep-link, which the argv matchers below and
+// the deeplink parser also read, so the three cannot drift apart.
+const PROTOCOL_SCHEME = process.defaultApp ? DEEP_LINK_DEV_SCHEME : DEEP_LINK_SCHEME
 
 if (MAIN_RUNTIME_POLICY.registerProtocolClient) {
   if (process.defaultApp) {
@@ -636,7 +639,7 @@ if (quitForInstallRequested) {
     }
 
     // on windows and linux, the deep link is passed in the command line
-    const url = commandLine.find((arg) => arg.startsWith('chatbox://') || arg.startsWith('chatbox-dev://'))
+    const url = commandLine.find(isDeepLinkUrl)
 
     if (url) {
       // Deep Link 场景：总是显示并聚焦窗口
@@ -692,7 +695,7 @@ if (quitForInstallRequested) {
       // 处理启动时的 Deep Link (Windows/Linux)
       // macOS 会通过 open-url 事件处理，不需要在这里处理
       if (process.platform !== 'darwin') {
-        const url = process.argv.find((arg) => arg.startsWith('chatbox://') || arg.startsWith('chatbox-dev://'))
+        const url = process.argv.find(isDeepLinkUrl)
         if (url && mainWindow) {
           // 确保窗口加载完成后再处理 Deep Link
           if (mainWindow.webContents.isLoading()) {
