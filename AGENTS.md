@@ -314,6 +314,7 @@ SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 | **卸载残留** | **与安装前快照逐行 diff 完全一致(零残留)**,含运行时注册的协议项 |
 
 证据文件:`.tools/evidence/install-before.txt` / `install-after.txt` / `install-after-uninstall-fixed.txt`。
+(`install-after-uninstall-BEFORE-FIX.txt` 是修复前的快照,保留了协议残留,可作为那个 bug 的证据对照。)
 
 **注意**:`%APPDATA%\jfyt.chatbox.app` 在卸载后**会保留** —— 这是预期行为(卸载器不删用户数据,否则会丢配置与对话)。需要彻底清理时手动删除该目录。
 
