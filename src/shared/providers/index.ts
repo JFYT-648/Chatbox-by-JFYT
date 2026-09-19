@@ -5,6 +5,7 @@ import type { Config, ProviderModelInfo, SessionSettings, Settings } from '../ty
 import type { ModelDependencies } from '../types/adapters'
 import { withResolvedModelApiStyle } from './api-style'
 import './builtin-registration'
+import { isProviderDisabled } from './disabled-providers'
 import { mergeProviderModelCapabilities } from './model-config'
 import {
   clearProviderRegistry,
@@ -26,6 +27,7 @@ export {
   getSystemProviders,
   hasProvider,
   isProviderAvailableOnPlatform,
+  isProviderDisabled,
 }
 export type { CreateModelConfig, ProviderDefinition, ProviderDefinitionInput }
 

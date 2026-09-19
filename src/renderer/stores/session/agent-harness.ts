@@ -414,6 +414,11 @@ export async function prepareAgentGenerationHarness(
   // the first surface message.
   const conversationStartedAt = promptContextSnapshot?.capturedAt ?? messages[0]?.timestamp
 
+  // The session's "Inject default metadata" switch. Every runtime-metadata path
+  // below is gated on it: this used to be read nowhere at all, so turning the
+  // switch off changed no byte of the assembled prompt (chatboxai/chatbox#3929).
+  const injectDefaultMetadata = globalSettings.injectDefaultMetadata !== false
+
   let injectedMessages: Message[]
   let systemPrompt: string
   if (effectiveAgentMode === 'on' && promptContextSnapshot) {
@@ -428,7 +433,9 @@ export async function prepareAgentGenerationHarness(
       platformType: platform.type,
       os: getOS(),
     })
-    const runtimeMetadata = `\n## Runtime\nCurrent model: ${model.modelId}\nSession context captured: ${formatTimestampWithZone(promptContextSnapshot.capturedAt, promptContextSnapshot.capturedUtcOffsetMinutes)}\n${SYSTEM_REMINDER_PROMPT_INSTRUCTION}`
+    const runtimeMetadata = injectDefaultMetadata
+      ? `\n## Runtime\nCurrent model: ${model.modelId}\nSession context captured: ${formatTimestampWithZone(promptContextSnapshot.capturedAt, promptContextSnapshot.capturedUtcOffsetMinutes)}\n${SYSTEM_REMINDER_PROMPT_INSTRUCTION}`
+      : ''
     const systemText = `${personaPrompt}\n${instructions}${runtimeMetadata}`
     systemPrompt = systemText
     injectedMessages = [
@@ -451,6 +458,7 @@ export async function prepareAgentGenerationHarness(
       // Frozen with the snapshot so a device timezone change never rewrites the
       // prefix; snapshot-less sessions derive it from the anchor instant.
       conversationStartUtcOffsetMinutes: promptContextSnapshot?.capturedUtcOffsetMinutes,
+      includeDefaultMetadata: injectDefaultMetadata,
     })
     // Always target the system slot: models without system-message support get
     // the whole message coerced to `user` below, and `sequenceMessages` merges
@@ -469,7 +477,11 @@ export async function prepareAgentGenerationHarness(
   // `sequenceMessages` merges each into its user turn's tail, or leaves the
   // trailing one as its own user turn after a resumed tool history (both
   // provider-safe shapes).
-  injectedMessages = insertTimeGapReminders(injectedMessages, { anchorTimestamp: conversationStartedAt })
+  // Skipped entirely when default metadata is off: these carry the current date
+  // and time, which is exactly what the switch promises not to inject.
+  if (injectDefaultMetadata) {
+    injectedMessages = insertTimeGapReminders(injectedMessages, { anchorTimestamp: conversationStartedAt })
+  }
 
   if (!model.isSupportSystemMessage()) {
     injectedMessages = injectedMessages.map((message) => ({

@@ -12,12 +12,11 @@ const ALL_PARSER_OPTIONS: {
   desktopOnly?: boolean
 }[] = [
   { value: 'local', label: 'Local', desktopOnly: true }, // Only available on desktop
-  { value: 'chatbox-ai', label: 'Chatbox AI' },
   { value: 'mineru', label: 'MinerU', desktopOnly: true }, // Only available on desktop (requires IPC)
 ]
 
-const PARSER_DESCRIPTIONS: Record<DocumentParserType, string> = {
-  none: 'Only supports basic text files (.txt, .md, .json, code files, etc.). For PDF and Office files, please switch to Chatbox AI.',
+const PARSER_DESCRIPTIONS: Partial<Record<DocumentParserType, string>> = {
+  none: 'Only supports basic text files (.txt, .md, .json, code files, etc.). PDF and Office files need a parser with more capabilities.',
   local:
     'Uses built-in document parsing feature, supports common file types. Free usage, no compute points will be consumed.',
   'chatbox-ai':
@@ -50,7 +49,16 @@ export function DocumentParserSettings({ showTitle = true }: DocumentParserSetti
   }, [])
 
   const storedParserType = documentParser?.type || getPlatformDefaultDocumentParser().type
-  const currentParserType = storedParserType === 'none' ? getPlatformDefaultDocumentParser().type : storedParserType
+  // A stored type that is no longer offered (the removed Chatbox AI cloud parser,
+  // or a desktop-only parser on web) must never be shown as the selected value:
+  // fall back to the platform default so the select and the description agree.
+  const currentParserType = useMemo(() => {
+    if (storedParserType !== 'none' && parserOptions.some((opt) => opt.value === storedParserType)) {
+      return storedParserType
+    }
+    const fallback = getPlatformDefaultDocumentParser().type
+    return parserOptions.some((opt) => opt.value === fallback) ? fallback : parserOptions[0].value
+  }, [storedParserType, parserOptions])
 
   const handleParserTypeChange = useCallback(
     (value: string | null) => {
@@ -119,7 +127,7 @@ export function DocumentParserSettings({ showTitle = true }: DocumentParserSetti
       />
 
       <Text size="xs" c="chatbox-gray">
-        {t(PARSER_DESCRIPTIONS[currentParserType])}
+        {t(PARSER_DESCRIPTIONS[currentParserType] ?? '')}
       </Text>
 
       {currentParserType === 'mineru' && (

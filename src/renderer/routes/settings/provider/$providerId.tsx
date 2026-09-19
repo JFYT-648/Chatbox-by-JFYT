@@ -15,7 +15,7 @@ import {
 import { TestId } from '@shared/automation/testids'
 import { SystemProviders } from '@shared/defaults'
 import { type OAuthProviderInfo, toOAuthProviderId, toOAuthSettingsProviderId } from '@shared/oauth'
-import { getProviderDefinition } from '@shared/providers'
+import { getProviderDefinition, isProviderDisabled } from '@shared/providers'
 import {
   ModelProviderEnum,
   ModelProviderType,
@@ -44,7 +44,7 @@ import {
 } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { uniq } from 'lodash'
-import { type ChangeEvent, useState } from 'react'
+import { type ChangeEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createModelDependencies } from '@/adapters'
 import { trackJkClickEvent } from '@/analytics/jk'
@@ -157,6 +157,22 @@ function normalizeAPIHost(
 
 export function RouteComponent() {
   const { providerId } = Route.useParams()
+  const navigate = useNavigate()
+  const isRemovedProvider = isProviderDisabled(providerId)
+
+  // Disabled providers have no static route and no list entry. A deep link or a
+  // restored navigation state must not fall through to this generic provider page
+  // and resurrect their configuration UI.
+  useEffect(() => {
+    if (isRemovedProvider) {
+      navigate({ to: '/settings/provider', replace: true })
+    }
+  }, [isRemovedProvider, navigate])
+
+  if (isRemovedProvider) {
+    return null
+  }
+
   return <ProviderSettings key={providerId} providerId={providerId} />
 }
 

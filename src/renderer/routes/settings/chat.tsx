@@ -1,15 +1,31 @@
-import { Box, Button, FileButton, Flex, Slider, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
+import {
+  Box,
+  Button,
+  Collapse,
+  FileButton,
+  Flex,
+  Slider,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  Title,
+  UnstyledButton,
+} from '@mantine/core'
 import { TestId } from '@shared/automation/testids'
 import { chatSessionSettings, getDefaultPrompt } from '@shared/defaults'
 import { getDefaultCompactionPrompt } from '@shared/prompts'
 import { MAX_TOOL_CALLS_BEFORE_CONFIRMATION } from '@shared/utils/tool-call-limit-pause'
+import { IconChevronDown } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import clsx from 'clsx'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantAvatar, UserAvatar } from '@/components/common/Avatar'
 import { Divider } from '@/components/common/Divider'
 import MaxContextMessageCountSlider from '@/components/common/MaxContextMessageCountSlider'
 import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
+import { ScalableIcon } from '@/components/common/ScalableIcon'
 import SliderWithInput from '@/components/common/SliderWithInput'
 import { TooltipInfoTrigger } from '@/components/common/TooltipInfoTrigger'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
@@ -21,6 +37,60 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024 // 5MB
+
+/**
+ * Collapsible list of exactly what "Inject default metadata" adds to a request.
+ *
+ * The switch used to be silent about its payload, and its off state was not
+ * wired to anything, so users could not tell what they were opting out of
+ * (chatboxai/chatbox#3929). Spelling out the four injections — and the fact that
+ * turning it off removes all four — makes the switch auditable from the UI.
+ */
+function InjectMetadataHelp() {
+  const { t } = useTranslation()
+  const [opened, setOpened] = useState(false)
+
+  const items = [
+    t('Model name: the model currently answering this conversation.'),
+    t('Conversation start time: frozen when the chat begins, so the cached prompt prefix stays stable.'),
+    t('A note explaining that system-reminder blocks are runtime metadata, not part of your message.'),
+    t('Current date and time: sent as a system-reminder block after 30 minutes of silence.'),
+  ]
+
+  return (
+    <Box>
+      <UnstyledButton
+        type="button"
+        aria-expanded={opened}
+        onClick={() => setOpened((value) => !value)}
+        className="-m-1 inline-flex items-center gap-1 rounded p-1 hover:!bg-chatbox-background-gray-secondary"
+      >
+        <ScalableIcon
+          icon={IconChevronDown}
+          size={14}
+          className={clsx('text-chatbox-tint-tertiary transition-transform', opened && 'rotate-180')}
+        />
+        <Text size="xs" span c="chatbox-brand">
+          {opened ? t('Hide details') : t('What gets injected?')}
+        </Text>
+      </UnstyledButton>
+      <Collapse in={opened}>
+        <Stack gap={6} mt="xs" pl="sm" className="border-solid border-0 border-l border-chatbox-border-primary">
+          {items.map((item) => (
+            <Text key={item} size="xs" c="chatbox-tertiary">
+              {`• ${item}`}
+            </Text>
+          ))}
+          <Text size="xs" c="chatbox-tertiary">
+            {t(
+              'Turn this off and none of the four is sent: your own instructions and the built-in tool guidance still are.'
+            )}
+          </Text>
+        </Stack>
+      </Collapse>
+    </Box>
+  )
+}
 
 export const Route = createFileRoute('/settings/chat')({
   component: RouteComponent,
@@ -474,17 +544,20 @@ export function RouteComponent() {
               })
             }
           />
-          <Switch
-            label={t('Inject default metadata')}
-            checked={settings.injectDefaultMetadata}
-            description={t('e.g., Model Name, Current Date')}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                injectDefaultMetadata: !settings.injectDefaultMetadata,
-              })
-            }
-          />
+          <Stack gap={4}>
+            <Switch
+              label={t('Inject default metadata')}
+              checked={settings.injectDefaultMetadata}
+              description={t('e.g., Model Name, Current Date')}
+              onChange={() =>
+                setSettings({
+                  ...settings,
+                  injectDefaultMetadata: !settings.injectDefaultMetadata,
+                })
+              }
+            />
+            <InjectMetadataHelp />
+          </Stack>
           <Switch
             label={t('Auto-preview artifacts')}
             checked={settings.autoPreviewArtifacts}

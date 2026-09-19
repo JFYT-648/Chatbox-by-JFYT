@@ -1,3 +1,4 @@
+import { isProviderDisabled } from '@shared/providers'
 import { ModelProviderEnum, type ProviderModelInfo } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
@@ -41,8 +42,14 @@ const useChatboxAIModels = () => {
   const { providerSettings: chatboxAISettings, setProviderSettings } = useProviderSettings(ModelProviderEnum.ChatboxAI)
   const licenseKey = useSettingsStore((state) => state.licenseKey)
 
+  // When the hosted provider is disabled this hook must not reach chatboxai.app at
+  // all: the manifest and model-list queries are the app's only unconditional
+  // calls to the official cloud, and they fire on mount even when logged out.
+  const chatboxAIDisabled = isProviderDisabled(ModelProviderEnum.ChatboxAI)
+
   const { data, ...others } = useQuery({
     queryKey: ['chatbox-ai-models', language, licenseKey],
+    enabled: !chatboxAIDisabled,
     queryFn: async () => {
       const [manifest, modelList] = await Promise.all([
         getModelManifest({
@@ -103,6 +110,19 @@ const useChatboxAIModels = () => {
     () => allChatboxAIModels.filter((m) => !chatboxAISettings?.excludedModels?.includes(m.modelId)),
     [allChatboxAIModels, chatboxAISettings]
   )
+
+  // Disabled: report an empty catalog so every consumer (model selector rows,
+  // image model catalog, settings pages) renders nothing, even for an install
+  // that still has a saved Chatbox AI model list in its settings.
+  if (chatboxAIDisabled) {
+    return {
+      allChatboxAIModels: [] as ProviderModelInfo[],
+      chatboxAIModels: [] as ProviderModelInfo[],
+      chatboxAIImageModels: [] as ProviderModelInfo[],
+      chatboxAIModelList: null,
+      ...others,
+    }
+  }
 
   return {
     allChatboxAIModels,

@@ -593,6 +593,87 @@ describe('prepareAgentGenerationHarness', () => {
     expect(JSON.stringify(prepared.promptMsgs)).not.toContain('Current date and time:')
   })
 
+  // chatboxai/chatbox#3929. "Inject default metadata" used to be read nowhere on
+  // this path, so the switch off state produced a byte-identical request. These
+  // two tests pin both directions so an upstream merge cannot silently revive it.
+  describe('injectDefaultMetadata switch', () => {
+    const gappedMessages = (): Message[] => {
+      const now = Date.now()
+      return [
+        {
+          id: 'msg-sys',
+          role: MessageRoleEnum.System,
+          timestamp: now - 60 * 60 * 1000,
+          contentParts: [{ type: 'text', text: 'HOUSE_RULES_PROMPT' }],
+        },
+        {
+          id: 'msg-1',
+          role: MessageRoleEnum.User,
+          timestamp: now - 45 * 60 * 1000,
+          contentParts: [{ type: 'text', text: 'EARLIER_QUESTION' }],
+        },
+        {
+          id: 'msg-2',
+          role: MessageRoleEnum.User,
+          // >30 min after the previous turn, so a time reminder is due.
+          timestamp: now - 60 * 1000,
+          contentParts: [{ type: 'text', text: 'USER_QUESTION_TEXT' }],
+        },
+      ]
+    }
+
+    const prepare = (globalSettings: Settings) =>
+      prepareAgentGenerationHarness({
+        session: createSession(),
+        settings: {
+          provider: ModelProviderEnum.ChatboxAI,
+          modelId: 'test-model',
+        } as SessionSettings,
+        globalSettings,
+        configs: { uuid: 'config-1' } as Config,
+        messages: gappedMessages(),
+        targetMsgIx: 3,
+        model: createMockModel(),
+        dependencies: createModelDependencies(),
+        webBrowsing: false,
+        agentModeValue: 'off',
+        agentModeLocked: false,
+        agentModeSupported: true,
+        signal: new AbortController().signal,
+        sandboxProviderFactory: () => sandboxProviderMock as unknown as SandboxProvider,
+        isPro: () => true,
+      })
+
+    test('off removes the wrapper, the runtime fields, the reminder contract, and the time reminder', async () => {
+      const prepared = await prepare({ injectDefaultMetadata: false } as Settings)
+      const serialized = JSON.stringify(prepared.coreMessages)
+
+      // The half the issue called harmless — still must be gone.
+      expect(serialized).not.toContain('Additional info for this conversation')
+      expect(serialized).not.toContain('## Runtime')
+      expect(serialized).not.toContain('Current model')
+      expect(serialized).not.toContain('Conversation started')
+      // The half that survived the switch entirely.
+      expect(serialized).not.toContain('system-reminder')
+      expect(serialized).not.toContain('Current date and time:')
+
+      // The caller's own prompt and the user's request are untouched.
+      expect(serialized).toContain('HOUSE_RULES_PROMPT')
+      expect(serialized).toContain('USER_QUESTION_TEXT')
+    })
+
+    test('on still carries the runtime fields and the due time reminder', async () => {
+      const prepared = await prepare({ injectDefaultMetadata: true } as Settings)
+      const serialized = JSON.stringify(prepared.coreMessages)
+
+      expect(serialized).toContain('Additional info for this conversation')
+      expect(serialized).toContain('## Runtime')
+      expect(serialized).toContain('Current model: test-model')
+      expect(serialized).toContain('system-reminder')
+      expect(serialized).toContain('Current date and time:')
+    })
+  })
+
   test('keeps a historical gap reminder in place once the conversation moves on', async () => {
     const now = Date.now()
     const gapTs = now - 3 * 60 * 1000

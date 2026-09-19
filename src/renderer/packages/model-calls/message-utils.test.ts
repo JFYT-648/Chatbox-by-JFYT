@@ -63,6 +63,37 @@ describe('buildModelSystemPrompt', () => {
       `Conversation started: ${formatTimestampWithZone(now.getTime())}`
     )
   })
+
+  // chatboxai/chatbox#3929: turning "Inject default metadata" off left every byte
+  // of the block in place, because the switch was never read on this path.
+  describe('includeDefaultMetadata: false', () => {
+    it('returns the caller instructions untouched — no wrapper, no runtime block', () => {
+      const prompt = buildModelSystemPrompt('gpt-test', 'be nice', {
+        conversationStartedAt,
+        includeDefaultMetadata: false,
+      })
+
+      expect(prompt).toBe('be nice')
+    })
+
+    it('omits every piece of the runtime block', () => {
+      const prompt = buildModelSystemPrompt('gpt-test', 'be nice', {
+        conversationStartedAt,
+        includeDefaultMetadata: false,
+      })
+
+      expect(prompt).not.toContain('Additional info for this conversation')
+      expect(prompt).not.toContain('## Runtime')
+      expect(prompt).not.toContain('Current model')
+      expect(prompt).not.toContain('Conversation started')
+      expect(prompt).not.toContain(SYSTEM_REMINDER_PROMPT_INSTRUCTION)
+      expect(prompt).not.toContain('system-reminder')
+    })
+
+    it('is the default when the option is absent, so callers keep the old behaviour', () => {
+      expect(buildModelSystemPrompt('gpt-test', 'be nice', { conversationStartedAt })).toContain('## Runtime')
+    })
+  })
 })
 
 describe('injectModelSystemPrompt', () => {

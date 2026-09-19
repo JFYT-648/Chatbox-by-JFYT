@@ -1439,5 +1439,12 @@
   "Used for automatic and manual compression. Leave empty to use the built-in prompt.": "用於自動和手動壓縮。留空則使用內建提示詞。",
   "Compaction Prompt": "壓縮提示詞",
   "Summarize earlier messages to reduce context usage. Your conversation history will remain available.": "將較早的訊息彙整為摘要，減少上下文用量。原始對話記錄仍可查看。",
-  "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt.": "工作模式不使用對話的系統提示詞。如需使用自訂提示詞，請建立 Copilot 並設定其提示詞。"
+  "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt.": "工作模式不使用對話的系統提示詞。如需使用自訂提示詞，請建立 Copilot 並設定其提示詞。",
+  "What gets injected?": "具體注入了什麼?",
+  "Hide details": "收合說明",
+  "Model name: the model currently answering this conversation.": "模型名稱:目前回答本次對話所用模型的 ID。",
+  "Conversation start time: frozen when the chat begins, so the cached prompt prefix stays stable.": "對話開始時間:在對話開始時凍結,以確保提示詞快取前綴穩定。",
+  "A note explaining that system-reminder blocks are runtime metadata, not part of your message.": "一句說明:system-reminder 區塊是執行階段中繼資料,不屬於你的訊息內容。",
+  "Current date and time: sent as a system-reminder block after 30 minutes of silence.": "目前日期與時間:靜默超過 30 分鐘後,以 system-reminder 區塊的形式傳送。",
+  "Turn this off and none of the four is sent: your own instructions and the built-in tool guidance still are.": "關閉後,以上四項都不會傳送;你自己的提示詞與內建工具說明仍會保留。"
 }

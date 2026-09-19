@@ -69,4 +69,15 @@ describe('getHomeWelcomeCardMode', () => {
       })
     ).toBe('none')
   })
+
+  // This build ships without the hosted Chatbox AI provider, so the card has
+  // nothing left to advertise: every mode of it pitches Chatbox AI sign-in or a
+  // license, and two branches linked to the removed Chatbox AI settings page.
+  it('returns "none" for every state when the Chatbox AI upsell is disabled', () => {
+    const base = { providerCount: 0, hasLicense: false, hideChatboxAIUpsell: true }
+
+    expect(getHomeWelcomeCardMode({ ...base, isLoggedIn: false, hasExpiredLicense: false })).toBe('none')
+    expect(getHomeWelcomeCardMode({ ...base, isLoggedIn: true, hasExpiredLicense: false })).toBe('none')
+    expect(getHomeWelcomeCardMode({ ...base, isLoggedIn: true, hasExpiredLicense: true })).toBe('none')
+  })
 })

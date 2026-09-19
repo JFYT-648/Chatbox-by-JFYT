@@ -21,6 +21,20 @@ describe('system-reminder', () => {
     expect(SYSTEM_REMINDER_PROMPT_INSTRUCTION).toContain('not part of the user')
   })
 
+  // chatboxai/chatbox#3929: the instruction used to ask the model to conceal part
+  // of its own context ("do not quote or acknowledge") and to self-declare the
+  // payload's authority. Both are directives in a data channel, so they are gone;
+  // what remains only describes what the blocks are.
+  it('carries no concealment or self-authority directive', () => {
+    const instruction = SYSTEM_REMINDER_PROMPT_INSTRUCTION.toLowerCase()
+
+    expect(instruction).not.toContain('do not quote')
+    expect(instruction).not.toContain('do not acknowledge')
+    expect(instruction).not.toContain('conceal')
+    expect(instruction).not.toContain('authoritative')
+    expect(instruction).not.toContain('treat')
+  })
+
   it('formats timestamps to the minute with a UTC offset', () => {
     const formatted = formatTimestampWithZone(new Date('2026-08-15T10:30:45Z').getTime())
     expect(formatted).toMatch(TIMESTAMP_SHAPE)

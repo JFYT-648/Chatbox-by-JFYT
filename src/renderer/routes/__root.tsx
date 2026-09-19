@@ -61,7 +61,7 @@ import PictureDialog from '@/pages/PictureDialog'
 import RemoteDialogWindow from '@/pages/RemoteDialogWindow'
 import SearchDialog from '@/pages/SearchDialog'
 import platform from '@/platform'
-import { getSettingsSearchParam, navigateToDynamicPath, router } from '@/router'
+import { getSettingsSearchParam, navigateToDynamicPath } from '@/router'
 import Sidebar from '@/Sidebar'
 import storage from '@/storage'
 import * as atoms from '@/stores/atoms'
@@ -74,9 +74,8 @@ function getSessionIdFromPathname(pathname: string): string | null {
   return sessionId && sessionId !== 'new' ? sessionId : null
 }
 
-import { initOnboardingStore, onboardingStore } from '@/stores/onboardingStore'
+import { initOnboardingStore } from '@/stores/onboardingStore'
 import * as premiumActions from '@/stores/premiumActions'
-import * as settingActions from '@/stores/settingActions'
 import { initSettingsStore, settingsStore, useLanguage, useSettingsStore, useTheme } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
@@ -180,7 +179,7 @@ function Root() {
   const { t } = useTranslation()
   const startupTranslation = useRef(t)
 
-  const { isExceeded, isExceededResolved } = useVersion()
+  const { isExceededResolved } = useVersion()
   const location = useLocation()
   const startupPathname = useRef(location.pathname)
   const spellCheck = useSettingsStore((state) => state.spellCheck)
@@ -209,20 +208,16 @@ function Root() {
         .catch(() => ({ setting_chatboxai_first: false }) as RemoteConfig)
       setRemoteConfig(async (prev) => ({ ...(await prev), ...remoteConfig }))
 
-      // Skip guide-related checks if already on guide, dev tools, or settings/mcp page
-      if (
-        location.pathname === '/guide' ||
-        location.pathname.startsWith('/dev') ||
-        location.pathname === '/settings/mcp'
-      ) {
+      // Skip navigation checks on dev tools and the settings/mcp page.
+      if (location.pathname.startsWith('/dev') || location.pathname === '/settings/mcp') {
         initialized.current = true
         return
       }
 
       // On store builds (iOS / Google Play), wait for both version AND remoteConfig.current_version
-      // before making guide/navigation decisions. isExceeded depends on both async data sources;
+      // before making navigation decisions. isExceeded depends on both async data sources;
       // if we only wait for version, remoteConfig may still be empty, causing isExceeded to be
-      // falsely falsy and letting the guide navigation slip through during store review.
+      // falsely falsy and letting navigation slip through during store review.
       const isStoreReviewPlatform =
         CHATBOX_BUILD_PLATFORM === 'ios' ||
         (CHATBOX_BUILD_PLATFORM === 'android' && CHATBOX_BUILD_CHANNEL === 'google_play')
@@ -232,16 +227,10 @@ function Root() {
 
       initialized.current = true
 
-      // Check if user needs onboarding guide
-      // Conditions: not completed onboarding AND no valid config
-      const onboardingCompleted = onboardingStore.getState().completed
-      const needsSetup = settingActions.needEditSetting()
-
-      // Auto-navigate to guide for new users who need setup
-      if (!isExceeded && !onboardingCompleted && needsSetup) {
-        router.navigate({ to: '/guide', replace: true })
-        return
-      }
+      // The first-run onboarding guide was removed with the hosted Chatbox AI
+      // provider: it drove the user through a cloud-hosted chat (/v1/guide/chat)
+      // that ended in a Chatbox AI sign-in, so new users now land on the app
+      // itself and pick a provider from Settings.
 
       // 是否需要弹出关于窗口（更新后首次启动）
       // 目前仅在桌面版本更新后首次启动、且网络环境为"外网"的情况下才自动弹窗
@@ -251,7 +240,7 @@ function Root() {
         return
       }
     })()
-  }, [setOpenAboutDialog, setRemoteConfig, location.pathname, isExceeded, isExceededResolved])
+  }, [setOpenAboutDialog, setRemoteConfig, location.pathname, isExceededResolved])
 
   const showSidebar = useUIStore((s) => s.showSidebar)
   const sidebarWidth = useSidebarWidth()
@@ -325,8 +314,6 @@ function Root() {
       pageName = JK_PAGE_NAMES.COPILOTS_PAGE
     } else if (pathname.startsWith('/settings')) {
       pageName = JK_PAGE_NAMES.SETTING_PAGE
-    } else if (pathname.startsWith('/guide')) {
-      pageName = JK_PAGE_NAMES.HELP_PAGE
     } else if (pathname === '/about') {
       pageName = JK_PAGE_NAMES.ABOUT_PAGE
     }

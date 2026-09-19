@@ -1,5 +1,6 @@
 import { SystemProviders } from '@shared/defaults'
 import { isUsingOAuth, mergeSharedOAuthProviderSettings } from '@shared/oauth'
+import { isProviderDisabled } from '@shared/providers'
 import { ModelProviderEnum, type ProviderInfo } from '@shared/types'
 import { useCallback, useMemo } from 'react'
 import { enrichModelsFromRegistry, useModelRegistryVersion } from '@/packages/model-registry'
@@ -22,6 +23,11 @@ export const useProviders = () => {
     () =>
       allProviderBaseInfos
         .map((p) => {
+          // Hosted first-party providers this build ships without never reach a
+          // picker. Filtering here rather than in each consumer keeps Chatbox AI
+          // out of ModelSelector V1/V2, the default-model settings, image model
+          // groups, and knowledge-base model lists in one place.
+          if (isProviderDisabled(p.id)) return null
           const providerSettings = mergeSharedOAuthProviderSettings(p.id, providerSettingsMap)
           if (p.id === ModelProviderEnum.ChatboxAI && licenseKey) {
             return {

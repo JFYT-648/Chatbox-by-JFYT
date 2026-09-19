@@ -51,7 +51,10 @@ const Welcome = NiceModal.create(() => {
               radius="lg"
               classNames={{ root: '!outline-none', label: 'flex flex-col items-center justify-center' }}
               onClick={() => {
-                navigateToSettings('/provider/chatbox-ai')
+                // Was '/provider/chatbox-ai': first-run onboarding pushed the user
+                // straight into Chatbox AI sign-in. This build ships without that
+                // hosted provider, so land on the provider list instead.
+                navigateToSettings('/provider')
                 modal.resolve('setup')
                 modal.hide()
               }}

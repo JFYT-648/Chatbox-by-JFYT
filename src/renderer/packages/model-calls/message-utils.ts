@@ -40,6 +40,13 @@ export interface ModelSystemPromptMetadataOptions {
    * offset is derived from the anchor instant under the current device zone.
    */
   conversationStartUtcOffsetMinutes?: number
+  /**
+   * Mirrors the session's "Inject default metadata" switch. When `false` the
+   * whole runtime block is omitted — wrapper text, `## Runtime` fields, and the
+   * `<system-reminder>` semantics sentence — so the system prompt is exactly the
+   * caller's own instructions and nothing else. Defaults to `true`.
+   */
+  includeDefaultMetadata?: boolean
 }
 
 export function buildModelSystemPrompt(
@@ -47,6 +54,13 @@ export function buildModelSystemPrompt(
   additionalInfo: string,
   options?: ModelSystemPromptMetadataOptions
 ): string {
+  // Off means off: no wrapper, no model/timestamp lines, no reminder semantics.
+  // Emitting an empty-but-present "Additional info for this conversation:" shell
+  // was the bug reported in chatboxai/chatbox#3929 — the switch looked inert
+  // because the surrounding text survived it.
+  if (options?.includeDefaultMetadata === false) {
+    return additionalInfo
+  }
   const startedAt = formatTimestampWithZone(
     options?.conversationStartedAt ?? Date.now(),
     options?.conversationStartUtcOffsetMinutes

@@ -1439,5 +1439,12 @@
   "Used for automatic and manual compression. Leave empty to use the built-in prompt.": "Used for automatic and manual compression. Leave empty to use the built-in prompt.",
   "Compaction Prompt": "Compaction Prompt",
   "Summarize earlier messages to reduce context usage. Your conversation history will remain available.": "Summarize earlier messages to reduce context usage. Your conversation history will remain available.",
-  "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt.": "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt."
+  "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt.": "Work Mode does not use conversation system prompts. To use a custom prompt, create a Copilot and set its prompt.",
+  "What gets injected?": "What gets injected?",
+  "Hide details": "Hide details",
+  "Model name: the model currently answering this conversation.": "Model name: the model currently answering this conversation.",
+  "Conversation start time: frozen when the chat begins, so the cached prompt prefix stays stable.": "Conversation start time: frozen when the chat begins, so the cached prompt prefix stays stable.",
+  "A note explaining that system-reminder blocks are runtime metadata, not part of your message.": "A note explaining that system-reminder blocks are runtime metadata, not part of your message.",
+  "Current date and time: sent as a system-reminder block after 30 minutes of silence.": "Current date and time: sent as a system-reminder block after 30 minutes of silence.",
+  "Turn this off and none of the four is sent: your own instructions and the built-in tool guidance still are.": "Turn this off and none of the four is sent: your own instructions and the built-in tool guidance still are."
 }

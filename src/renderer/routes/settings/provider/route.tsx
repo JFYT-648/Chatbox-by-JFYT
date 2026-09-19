@@ -1,5 +1,6 @@
 import { Box, Flex } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
+import { isProviderDisabled } from '@shared/providers'
 import type { ModelProviderEnum, ProviderInfo, ProviderSettings } from '@shared/types'
 import { createFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
@@ -39,12 +40,14 @@ export function RouteComponent() {
 
   const providers = useMemo<ProviderInfo[]>(() => {
     const systemProviders = SystemProviders().filter(
-      (p) => !(isExceeded && p.name.toLocaleLowerCase().match(/openai|claude|gemini/i))
+      (p) =>
+        // Hosted first-party providers this build ships without are filtered out
+        // of the provider list and the add-provider spotlight (both are built
+        // from this array). Their definitions stay registered because model
+        // creation and legacy settings still resolve them by id.
+        !isProviderDisabled(p.id) && !(isExceeded && p.name.toLocaleLowerCase().match(/openai|claude|gemini/i))
     )
-    // Put ChatboxAI first
-    const chatboxAI = systemProviders.find((p) => p.id === 'chatbox-ai')
-    const others = systemProviders.filter((p) => p.id !== 'chatbox-ai')
-    return [...(chatboxAI ? [chatboxAI] : []), ...others, ...(customProviders || [])].map((p) => ({
+    return [...systemProviders, ...(customProviders || [])].map((p) => ({
       ...p,
       ...(providersMap?.[p.id] || {}),
     }))
@@ -67,7 +70,7 @@ export function RouteComponent() {
   const handleSelectProvider = useCallback(
     (providerId: string) => {
       navigate({
-        to: providerId === 'chatbox-ai' ? '/settings/provider/chatbox-ai' : '/settings/provider/$providerId',
+        to: '/settings/provider/$providerId',
         params: { providerId },
       })
     },

@@ -38,7 +38,7 @@ import { clearSessionActivity } from '@/stores/sessionActivityStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
-import { getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
+import { chatboxAIUpsellDisabled, getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
 
 const useSession = (sessionId: string | null) => rendererApplication.sessionHooks.useSession(sessionId)
 
@@ -94,6 +94,7 @@ function RouteComponent() {
         hasLicense,
         hasExpiredLicense,
         hideForStoreReview: isExceeded || !isExceededResolved,
+        hideChatboxAIUpsell: chatboxAIUpsellDisabled,
       }),
     [providers.length, isLoggedIn, hasLicense, hasExpiredLicense, isExceeded, isExceededResolved]
   )

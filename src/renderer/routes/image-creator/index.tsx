@@ -52,7 +52,7 @@ import {
 import { queryClient } from '@/stores/queryClient'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
-import { getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
+import { chatboxAIUpsellDisabled, getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
 import {
   getRatioOptionsForModel,
   HISTORY_IMAGE_MODEL_DISPLAY_NAMES,
@@ -228,6 +228,7 @@ function ImageCreatorPage() {
         hasLicense,
         hasExpiredLicense,
         hideForStoreReview: isExceeded || !isExceededResolved,
+        hideChatboxAIUpsell: chatboxAIUpsellDisabled,
       }),
     [providers.length, isLoggedIn, hasLicense, hasExpiredLicense, isExceeded, isExceededResolved]
   )

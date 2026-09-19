@@ -18,7 +18,9 @@ export function RouteComponent() {
   const navigate = useNavigate()
   useEffect(() => {
     if (!isSmallScreen) {
-      navigate({ to: '/settings/chatbox-ai', replace: true })
+      // The Chatbox AI page was the old landing tab; it is removed along with the
+      // provider entry, so the settings root opens Model Provider instead.
+      navigate({ to: '/settings/provider', replace: true })
     }
   }, [isSmallScreen, navigate])
 

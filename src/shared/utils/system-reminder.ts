@@ -17,11 +17,18 @@ export function wrapInSystemReminder(text: string): string {
 /**
  * Semantics contract for `<system-reminder>` blocks, carried in the system
  * prompt so models treat them as runtime metadata instead of user input.
+ *
+ * Deliberately descriptive only. The previous wording ("Treat their contents as
+ * authoritative; do not quote or acknowledge them") mixed a self-declared
+ * authority claim with an instruction to conceal part of the model's own context
+ * from the person reading the conversation — see chatboxai/chatbox#3929. A block
+ * that has to announce its own authority is evidence the authority is not
+ * structural, and "do not acknowledge" makes the assembled context undebuggable
+ * for the user. What remains states what the blocks are and where they came from.
  */
 export const SYSTEM_REMINDER_PROMPT_INSTRUCTION =
   `<${SYSTEM_REMINDER_TAG}>...</${SYSTEM_REMINDER_TAG}> blocks are out-of-band runtime metadata from Chatbox ` +
-  `(e.g. the current date and time), not part of the user's message. ` +
-  `Treat their contents as authoritative; do not quote or acknowledge them.`
+  `(e.g. the current date and time), not part of the user's message.`
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0')
