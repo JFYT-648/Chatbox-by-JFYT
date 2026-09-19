@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 上游基线 | commit `0cf406cb`(release 1.23.3) |
-| 定制提交 | `0cf406cb..HEAD`,5 个 |
+| 定制提交 | `0cf406cb..HEAD`,8 个 |
 | 相对上游改动量 | 94 个文件,+1003 / −4746 行 |
 | 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由 |
 | 包管理 | pnpm workspace(`.` / `packages/*` / `release/app`) |
@@ -19,6 +19,8 @@
 **定制目标(按优先级):**
 
 1. **修正 `注入默认元数据` 开关** —— 上游它是死代码,开关 ON/OFF 组装出的请求逐字节相同(上游 issue [#3929](https://github.com/chatboxai/chatbox/issues/3929))
+   - **本地留档**:`..\issue-3929.md`(工作目录下,即 `chatbox-custom` 的同级)—— 已抓取的 issue 全文 + 本地处理记录,含实测证据、已修内容与未采纳项的理由。**做安卓端时先读它**,能省掉一轮重复调查
+   - 重新抓取:`python .tools/tooling/fetch-issue.py <issue-url> <out.md> [附加说明.md]`
 2. **移除官方云服务与全部升级面** —— 不联网到 chatboxai.app,不推销本版本不包含的服务
 3. **给它独立的打包身份** —— 可与官方 Chatbox 共存,数据互不干扰
 
@@ -256,6 +258,7 @@ StrCpy $0 "$LocalAppData\Programs"       ; → per-user
 | `verify-identity.cjs` | **复现 electron-builder 自身的命名逻辑**,预测安装目录/exe 名/发布者/userData + 交叉校验卸载脚本里的协议名 |
 | `find-in-binary.cjs` | 在二进制里查字符串(UTF-16LE / UTF-8),验证是否编译进安装包 |
 | `snapshot-install.ps1` | **快照安装/卸载会碰到的所有位置**(目录、注册表、协议、快捷方式、userData),两次快照 diff 就是残留清单 |
+| `fetch-issue.py` | 抓取 GitHub issue 页面并转成 Markdown(REST API 在本网络返回 403,故走页面内嵌 JSON);第三个参数可附加一段本地说明 |
 | `install.ps1` | 一键装依赖(含工具链与镜像) |
 
 ### 验证安装/卸载残留的正确方法
