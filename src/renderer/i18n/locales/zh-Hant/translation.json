@@ -1467,5 +1467,7 @@
   "This message used the hosted Chatbox AI OCR service, which this build does not include. Choose another OCR model in settings to continue.": "這則訊息使用了官方的 Chatbox AI OCR 服務,而本版本不包含該服務。請在設定中選擇其他 OCR 模型後繼續。",
   "This message came from the hosted Chatbox AI service, which this build does not include. Nothing was billed for it here.": "這則訊息來自官方的 Chatbox AI 服務,而本版本不包含該服務。此處不會產生任何計費。",
   "Open Model Provider Settings": "開啟模型提供方設定",
-  "This file needs the hosted Chatbox AI parser, which this build does not include.": "此檔案需要官方的 Chatbox AI 解析器,而本版本不包含該服務。"
+  "This file needs the hosted Chatbox AI parser, which this build does not include.": "此檔案需要官方的 Chatbox AI 解析器,而本版本不包含該服務。",
+  "Quit the app when the window is closed": "關閉視窗時結束應用程式",
+  "When off, the close button only closes the window and Chatbox keeps running in the system tray.": "關閉本項後，點叉號只會關閉視窗，Chatbox 會繼續留在系統匣中執行。"
 }

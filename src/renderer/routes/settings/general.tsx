@@ -502,6 +502,18 @@ export function RouteComponent() {
               }
             />
             <Switch
+              label={t('Quit the app when the window is closed')}
+              description={t(
+                'When off, the close button only closes the window and Chatbox keeps running in the system tray.'
+              )}
+              checked={settings.quitOnClose}
+              onChange={(e) =>
+                setSettings({
+                  quitOnClose: e.currentTarget.checked,
+                })
+              }
+            />
+            <Switch
               label={t('Automatic updates')}
               checked={settings.autoUpdate}
               onChange={(e) =>

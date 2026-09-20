@@ -63,6 +63,7 @@ import {
   store,
 } from './store-node'
 import * as windowState from './window_state'
+import { WindowCloseBehavior } from './window-close-behavior'
 import { loadWorkspaceInstructions } from './workspace-instructions'
 
 const IS_HARMONY_BUILD = process.env.CHATBOX_BUILD_TARGET === 'harmony_app'
@@ -258,6 +259,11 @@ if (MAIN_RUNTIME_POLICY.registerProtocolClient) {
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+
+// 点叉号的行为由设置里的 quitOnClose 决定，这里持有它的当前值（见 window-close-behavior.ts）。
+const windowCloseBehavior = new WindowCloseBehavior()
+// 应用是否已经在退出流程里。退出会再关一次窗口，没有这个标志就会在 close 里重入 app.quit()。
+let isQuitting = false
 
 // --------- 快捷键 ---------
 
@@ -543,6 +549,14 @@ async function createWindow() {
     if (mainWindow) {
       windowState.saveState(mainWindow)
     }
+    // 上游在这里什么也不做：窗口关掉，进程靠托盘继续活着（window-all-closed 是空实现）。
+    // 设置里的 quitOnClose 打开时（默认就是打开），点叉号 / Alt+F4 要真的退出应用，
+    // 所以这里补上"要不要退"的决定；关掉开关就回到上游那套"只关窗口、留在托盘"。
+    if (!isQuitting && windowCloseBehavior.shouldQuitOnClose(getSettings().quitOnClose)) {
+      isQuitting = true
+      log.info('window: close requested - quitting the app (quitOnClose is on)')
+      app.quit()
+    }
   })
 
   mainWindow.on('closed', () => {
@@ -741,6 +755,7 @@ if (quitForInstallRequested) {
         destroyTray()
       })
       app.on('before-quit', () => {
+        isQuitting = true
         destroyTray()
       })
     })
@@ -955,6 +970,12 @@ ipcMain.handle('ensureAutoLaunch', (event, enable: boolean) => {
     return
   }
   return autoLauncher.ensure(enable)
+})
+
+// 设置页里的"关闭窗口时退出应用"开关变了就推过来。这里不做 debug 跳过：dev 里也要能验这个行为。
+ipcMain.handle('ensureQuitOnClose', (event, enable: boolean) => {
+  windowCloseBehavior.setFromRenderer(enable)
+  log.info(`ensureQuitOnClose: close button ${enable ? 'quits the app' : 'hides to tray'}`)
 })
 
 ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {

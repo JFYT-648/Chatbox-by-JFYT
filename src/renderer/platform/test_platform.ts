@@ -316,6 +316,10 @@ export default class TestPlatform implements Platform {
     // no-op
   }
 
+  public async ensureQuitOnClose(enable: boolean): Promise<void> {
+    // no-op
+  }
+
   public async parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean }> {
     // 简单实现：读取文件内容
     try {

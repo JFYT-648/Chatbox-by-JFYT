@@ -100,6 +100,9 @@ export interface Platform extends Storage {
 
   ensureAutoLaunch(enable: boolean): Promise<void>
 
+  /** 点窗口关闭按钮时是否退出应用（桌面端；其它平台无托盘，是空实现）。 */
+  ensureQuitOnClose(enable: boolean): Promise<void>
+
   parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean; errorCode?: string }>
   getLocalFilePath(file: File): string
   readLocalFileContent?(filePath: string): Promise<string | null>

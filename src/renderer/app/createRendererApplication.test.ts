@@ -102,10 +102,12 @@ function createDependencies() {
   const repository = new MemorySessionRepository()
   const settingsStorage = new MemorySettingsStorage()
   const ensureAutoLaunch = vi.fn()
+  const ensureQuitOnClose = vi.fn()
   return {
     repository,
     settingsStorage,
     ensureAutoLaunch,
+    ensureQuitOnClose,
     options: {
       authInfoStore: createAuthInfoStore({ storage: new MemoryPersistStorage() }),
       lastUsedModelStore: createLastUsedModelStore({ storage: new MemoryPersistStorage() }),
@@ -116,6 +118,7 @@ function createDependencies() {
         ensureShortcutConfig: vi.fn(),
         ensureProxyConfig: vi.fn(),
         ensureAutoLaunch,
+        ensureQuitOnClose,
       },
     },
   }

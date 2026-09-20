@@ -253,6 +253,10 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('ensureAutoLaunch', enable)
   }
 
+  public async ensureQuitOnClose(enable: boolean) {
+    return this.ipc.invoke('ensureQuitOnClose', enable)
+  }
+
   async parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean; errorCode?: string }> {
     let result: { text: string; isSupported: boolean; errorCode?: string }
     const filePath = this.getLocalFilePath(file)

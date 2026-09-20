@@ -587,6 +587,11 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   autoUpdate: z.boolean().default(true), // 是否自动检查更新
   betaUpdate: z.boolean().default(false), // 是否自动检查 beta 更新
 
+  // 点击窗口关闭按钮的行为。true = 直接退出应用；false = 只关闭窗口，应用留在系统托盘里继续运行。
+  // 默认 true：这个定制版不靠托盘常驻，用户点叉号就是要关掉它。
+  // 主进程侧的同名兜底值在 src/main/window-close-behavior.ts，两处必须一致（有单测锁住）。
+  quitOnClose: z.boolean().default(true),
+
   shortcuts: ShortcutSettingSchema,
 
   // Persistent agent memory feature switch. Undefined means enabled; when off,

@@ -28,6 +28,7 @@ async function loadSettingsStoreModule(
       ensureShortcutConfig: vi.fn(),
       ensureProxyConfig: vi.fn(),
       ensureAutoLaunch: vi.fn(),
+      ensureQuitOnClose: vi.fn(),
       appLog: vi.fn(async () => undefined),
     },
   }))

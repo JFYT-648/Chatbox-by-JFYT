@@ -160,6 +160,10 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
     return
   }
 
+  public async ensureQuitOnClose(enable: boolean) {
+    return
+  }
+
   async parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean; errorCode?: string }> {
     const result = await parseFileLocallyInBrowser(file)
     if (!result.isSupported) {

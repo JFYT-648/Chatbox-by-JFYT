@@ -31,6 +31,9 @@ const settingsEffectsHost = {
   ensureAutoLaunch: (...args: Parameters<typeof platform.ensureAutoLaunch>) => {
     void platform.ensureAutoLaunch(...args)
   },
+  ensureQuitOnClose: (...args: Parameters<typeof platform.ensureQuitOnClose>) => {
+    void platform.ensureQuitOnClose(...args)
+  },
 }
 
 const common: Omit<CreateRendererApplicationOptions, 'host'> = {

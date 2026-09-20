@@ -1467,5 +1467,7 @@
   "This message used the hosted Chatbox AI OCR service, which this build does not include. Choose another OCR model in settings to continue.": "This message used the hosted Chatbox AI OCR service, which this build does not include. Choose another OCR model in settings to continue.",
   "This message came from the hosted Chatbox AI service, which this build does not include. Nothing was billed for it here.": "This message came from the hosted Chatbox AI service, which this build does not include. Nothing was billed for it here.",
   "Open Model Provider Settings": "Open Model Provider Settings",
-  "This file needs the hosted Chatbox AI parser, which this build does not include.": "This file needs the hosted Chatbox AI parser, which this build does not include."
+  "This file needs the hosted Chatbox AI parser, which this build does not include.": "This file needs the hosted Chatbox AI parser, which this build does not include.",
+  "Quit the app when the window is closed": "Quit the app when the window is closed",
+  "When off, the close button only closes the window and Chatbox keeps running in the system tray.": "When off, the close button only closes the window and Chatbox keeps running in the system tray."
 }

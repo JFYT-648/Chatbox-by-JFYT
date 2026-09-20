@@ -5,6 +5,8 @@ export interface RendererSettingsEffectsHost {
   ensureShortcutConfig(shortcuts: Settings['shortcuts']): void
   ensureProxyConfig(options: { proxy?: string }): void
   ensureAutoLaunch(enabled: boolean): void
+  /** Pushes the "close button quits the app" switch to the host, which owns the close handler. */
+  ensureQuitOnClose(enabled: boolean): void
 }
 
 /**
@@ -29,6 +31,9 @@ export class RendererSettingsEffects {
       }
       if (Boolean(settings.autoLaunch) !== Boolean(previousSettings.autoLaunch)) {
         this.host.ensureAutoLaunch(settings.autoLaunch)
+      }
+      if (Boolean(settings.quitOnClose) !== Boolean(previousSettings.quitOnClose)) {
+        this.host.ensureQuitOnClose(settings.quitOnClose)
       }
     })
   }

@@ -73,6 +73,7 @@ export function createDefaultSettings(): Settings {
     autoLaunch: false,
     autoUpdate: true,
     betaUpdate: false,
+    quitOnClose: true,
     defaultEmbeddingModel: undefined,
     defaultRerankModel: undefined,
     shortcuts: {
