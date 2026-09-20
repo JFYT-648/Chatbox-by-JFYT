@@ -583,6 +583,37 @@ function Invoke-Adb {
 4. **SQLite 桩必须是真实现** —— 全返回空结果会让存储迁移"写了版本号→读回来是空→要求重启"**无限循环**;实现内存版 `key_value(key,value)` 表即可(应用只用这一张表)
 5. **Edge 必须独立进程启动** —— 用管道(`| Select-Object`)接 `msedge.exe` 的 stdout 会连带把浏览器杀掉,CDP 端口随即消失;要用 `Start-Process -PassThru`
 
+### 6.21 一个判据可以**在某个构建类型上永远失败**,也可以**永远不会失败**
+
+对 release 包跑第一次验收时是 **17/18**,唯一失败项:
+
+```
+[12] FAIL: appUrlOpen -- no "App URL opened" in logcat
+```
+
+**查证过程(值得照抄)**:先问"这条日志本该从哪来",而不是去改应用。
+
+1. 该字符串来自 `mobile_platform.ts` 的 `console.debug('App URL opened:', …)`
+2. 应用日志走 `mobile_logger.ts` —— 它把内容写进**私有目录的 `files/chatbox-app.log`**(`Directory.Data`),**不写 logcat**
+3. WebView 的 console **只有 APK 可调试时**才转发到 logcat。实测 `aapt2 dump badging`:
+   - debug 包有 `application-debuggable`
+   - **release 包没有这一行**
+4. 对照实验(冷启动 + 清缓冲 + 投递深链)后,`App URL opened` / `Unhandled deep link` / `Navigation callback` **三条命中 0**,而应用明明正常处理了深链
+
+结论:**这条断言在 release 包上不可能成立**,与深链是否工作无关。同一轮里第 13 步的 OCR 已经读到提供方列表 —— 功能是好的。
+
+**同时发现的相反缺陷**:第 13 步的 OCR 落点判定写成
+
+```powershell
+if ($landed) { Pass … } else { Write-Host '  (OCR did not …)' }   # ← 只打印,不 Fail
+```
+
+即**读不到期望页面也不会失败** —— 深链若静默停在首页,脚本照样报 OK。这是**假通过**,比上一条危险得多。
+
+**修法**:第 12 步去掉跨构建类型不成立的 logcat 断言(保留 `Unhandled deep link` 这一条 —— 它在任何构建上都成立),第 13 步把 OCR 落点升级为真正的判据并让它**能失败**。修完同一个 APK 得 **18/18,exit=0**。
+
+**通用教训**:一条断言有两种坏法 —— **永远失败**(假失败,浪费时间去查没坏的东西)和**永远通过**(假通过,更危险)。写判据时对每一条问两句:*这个信号在被测的这个构建类型上真的会出现吗?* 以及 *它不出现时,我这条会不会 Fail?* 两条都答不上来,那条判据就是装饰。
+
 ---
 
 ## 7. 验证方法与工具
@@ -714,7 +745,7 @@ Get-ChildItem "$repo\artifacts" -Filter *android*.apk |
 | 身份交叉校验 | **8/8**(appId 与 Windows 一致、合法包名、strings/gradle/manifest 三处一致、深链 scheme 与 `deep-link.ts` 一致) | `verify-android-identity.cjs` |
 | 深链真实编译进 APK | ✅ 两条独立证据:manifest-merger 报告 + `aapt2 dump xmltree` 读出 `scheme="jfyt-chatbox"` 且同 filter 内有 `VIEW`+`DEFAULT`+`BROWSABLE` | 报告 §10.2 |
 | 身份校验脚本本身有牙 | ✅ 变异测试(抽掉 `BROWSABLE`)→ `FAIL  deep-link scheme is not routable`,`7/8 checks passed (exit 1)`;还原后 8/8、`git diff` 为空 | 报告 §10.3 |
-| **真机端到端验收(18/18)** | ✅ **exit=0,61.9 秒**:安装 → 包存在 → 启动+renderer 就绪 → 进程存活 → 前台 → 截图 → 崩溃扫描空 → 深链 4 项(scheme 已注册 / 已投递 / 未报 unhandled / **OCR 确认落在提供方设置页**) → 数据目录含 `databases/` → 卸载 → 零残留 → 复装复启 → 最终卸载 | `.tools/evidence/android-acceptance-final.log` |
+| **真机端到端验收(18/18,两种构建各一轮)** | ✅ **exit=0**:安装 → 包存在 → 启动+renderer 就绪 → 进程存活 → 前台 → 截图 → 崩溃扫描空 → 深链 4 项(scheme 已注册 / 已投递 / 未报 unhandled / **OCR 确认落在提供方设置页**) → 数据目录 → 卸载 → 零残留 → 复装复启 → 最终卸载。debug 包 61.9 s 通过(`.tools/evidence/android-acceptance-final.log`);**release 包 2026-09-20 复测同样 18/18** | 两条日志 + 见 9.3 |
 | 深链端到端 | ✅ 第 13 步 OCR 读出 `OpenAI / Gemini / Claude / DeepSeek / …` 与「设 置」—— 深链真的把应用导到了 `/settings/provider` | 同上 |
 | 网络隔离 | ✅ `chatboxai.app` 请求从 **29 次 → 0 次**,探针里 `externalHosts` 只剩第三方 `models.dev`(用户决定保留) | 报告 §3 |
 | 移动端真实 DOM | ✅ 应用完整挂载;`Chatbox AI` 字样、升级 CTA、敌意域名文本**均不存在**;设置导航里 mcp / 知识库 / 技能 / agent 模式**四项全部不存在**;提供方列表不含 Chatbox AI | 报告 §6.2 / §6.4 |
@@ -725,17 +756,17 @@ Get-ChildItem "$repo\artifacts" -Filter *android*.apk |
 | 类型检查 | ✅ `pnpm run check` exit 0 | — |
 | 全量测试零新增失败 | ✅ 失败集合与基线逐条一致(见 6.1) | `full-suite-final.log` |
 
-**release 包的验收程度比 debug 包浅,如实说明**:签好名的 release APK 已**在真机上安装并启动成功** —— 先卸载 debug 包(两者签名密钥不同,不能覆盖安装),`adb install` 返回 `Success`,`pidof` 拿到 6794 且处于前台,`dumpsys package` 里确认深链 scheme 为 `jfyt-chatbox`。
-
-但**18/18 那轮完整验收跑的是 debug 包**,release 包**没有**跑过 `android-acceptance.ps1`,所以「发深链后 UI 落到提供方页」与「卸载零残留」这两项在 release 包上**未实测**。发布前请对它本身跑一次:
+**release 包已跑完整验收:18/18,exit=0(2026-09-20 复测)。** 签好名的 release APK 走完了 `android-acceptance.ps1` 全流程 —— 安装 → 启动 → 深链落到提供方设置页(OCR 三个锚点 `OpenAI`/`Ollama`/`SiliconFlow` 同时命中)→ 卸载零残留 → 复装复启 → 最终卸载。命令:
 
 ```powershell
 & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
   -File .tools\tooling\android-acceptance.ps1 -Device <serial> `
-  -Apk android\app\build\outputs\apk\release\app-release.apk
+  -Apk artifacts\Chatbox_by_JFYT-1.23.3-android-release-signed.apk
 ```
 
 两个前提:先**人工点亮并解锁屏幕**(见 6.13),并且由于 release 与 debug 签名不同,**安装前要先卸载另一个**。
+
+> 历史:第一次对 release 跑该脚本时报 **17/18**,唯一失败项是「logcat 里没有 `App URL opened`」。查证后确认那是**判据缺陷而非应用缺陷**(release 包不可调试,该日志不进 logcat),修掉判据后同一个 APK 得 18/18。详见 6.21。
 
 ### 9.4 Windows 完整安装/卸载实测结果(已跑通,不是静态推断)
 
@@ -765,7 +796,7 @@ Get-ChildItem "$repo\artifacts" -Filter *android*.apk |
 |---|---|---|
 | 1 | Windows 安装包**未签名** | 需设 `SM_API_KEY` + `SM_KEYPAIR_NAME`(SSL.com eSigner);钩子 `custom_win_sign.js` 已就位。未签名时 Windows SmartScreen 会拦截提示 |
 | 2 | 提交前先 `git status --porcelain` 确认密钥不在列表里 | `android/keystore.properties` 靠 `.gitignore` 挡着,但它一旦被误提交,泄露的是这个 `applicationId` 的签名密钥。**别顺手 `git add -A` / `git add -f`** —— 逐条列文件名,或先看一眼 status 输出 |
-| 3 | **签好名的 release APK 未跑完整验收** | 它已在真机上**安装并启动成功**(见 9.3),但 18/18 那轮跑的是 debug 包;release 包的「深链落到提供方页」「卸载零残留」两项待补,命令见 9.3 |
+| 3 | ~~release APK 未跑完整验收~~ **已完成** | 2026-09-20 复测:**18/18,exit=0**。详见 9.3。这一条留在这里是为了记录 `android-acceptance.ps1` 的判据曾被修过两次(见 6.21)—— 若将来改判据,记得对**两种构建类型**各跑一遍 |
 | 4 | 安卓端窗口标题与图标仍是 Capacitor 生成的默认图 | `android/app/src/main/res/mipmap-*` / `drawable*/splash.png` 是 `cap add android` 生成的默认图标。用户此前对 Windows 图标明确表示**暂不换**,安卓端同此 |
 | 5 | `models.dev/api.json` | 目前**唯一**残留的外部请求(第三方开源模型目录,提供模型选择器的补全信息)。用户已拍板**保留** —— 断掉不影响聊天 |
 | 6 | `DocumentSaver` 只在单台设备验过 | 真机端到端**已实测通过**(见 6.15 与报告 §15.5):200,045 字节的导出文件与源文件 SHA256 逐字节一致,取消路径的 `SAVE_CANCELED` 契约也验过。未覆盖的是**其它 ROM** 的 DocumentsUI 变体,以及 Debug 之外构建类型的回归 |
