@@ -9,12 +9,26 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!--
+            windowSoftInputMode="adjustResize" 是必需的，不是可有可无的润色。
+
+            键盘弹出时必须缩小窗口，否则 WebView 视口不变，而底部弹窗用的是
+            `fixed bottom-0` + `max-h-[85vh]`：整个弹窗会连同"取消/保存"按钮一起被
+            键盘盖住，且无法通过滚动触及。实测证据：输入法已显示
+            (mInputIsViewShown=true) 时 window.innerHeight 仍是 904，即完全没有 resize。
+
+            不设该属性时窗口不会 resize。Capacitor Keyboard 插件的
+            resizeOnFullScreen 默认为 false，不会替我们做这件事；Capacitor 的
+            android.adjustMarginsForEdgeToEdge 默认也是 "disable"。所以只能显式声明。
+            targetSdk 35 下 Android 15 已强制 edge-to-edge，adjustResize 与之兼容。
+        -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>

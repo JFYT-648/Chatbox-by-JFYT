@@ -34,8 +34,18 @@ import './setup/protect'
 // Token estimation system initialization (runs in all environments)
 void import('./setup/token_estimation_init')
 
-// 引入移动端安全区域代码，主要为了解决异形屏幕的问题
-if (CHATBOX_BUILD_TARGET === 'mobile_app' && CHATBOX_BUILD_PLATFORM === 'ios') {
+// 引入移动端安全区域代码，主要为了解决异形屏幕的问题。
+//
+// 这里曾经写着 `&& CHATBOX_BUILD_PLATFORM === 'ios'`，导致安卓端永远不加载这个模块 ——
+// 而 CHATBOX_BUILD_PLATFORM 是编译期常量，条件在安卓构建里恒为 false，整个模块连 chunk
+// 都不会生成。后果是全站的 --mobile-safe-area-inset-* 始终为空（实测 release 包上四个变量
+// 都取不到值），所有读它的 padding 退化成 0：顶部导航栏被状态栏压住、底部免责声明贴着手势条、
+// 底部弹窗的安全区间距消失。而这些组件没有一个是 iOS 专属的。
+//
+// mobile_safe_area.ts 里也没有任何 iOS 专属代码：它只调用 Capacitor 的 SafeArea 插件并写 CSS
+// 变量，该插件在安卓上实测可用（Redmi / Android 15：top=35, bottom=16）。所以在两个移动端
+// 平台都加载它。
+if (CHATBOX_BUILD_TARGET === 'mobile_app') {
   void import('./setup/mobile_safe_area')
 }
 

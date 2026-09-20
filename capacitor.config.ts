@@ -54,6 +54,26 @@ const config: CapacitorConfig = {
      * and Android blocks cleartext traffic by default from API 28 onward.
      */
     cleartext: true,
+
+    /**
+     * Let Capacitor handle the system-bar margins under Android 15's forced
+     * edge-to-edge.
+     *
+     * `targetSdk 35` means Android 15 lays the window out behind the status bar
+     * and the gesture bar whether we ask for it or not. Capacitor 7's default
+     * here is `disable`, which measured out as: the WebView keeps
+     * `window.innerHeight` at the full 904 CSS px even while the IME is shown
+     * (`mInputIsViewShown=true`), so a bottom sheet declared as
+     * `fixed bottom-0` / `max-h-[85vh]` stays put and the keyboard simply covers
+     * its buttons.
+     *
+     * `auto` (not `force`) is the documented value for exactly this case: it
+     * applies the adjustment on Android 15 when
+     * `windowOptOutEdgeToEdgeEnforcement` is absent, i.e. when the system is
+     * forcing edge-to-edge, and stays out of the way elsewhere. Capacitor 8 is
+     * scheduled to make `auto` the default.
+     */
+    adjustMarginsForEdgeToEdge: 'auto',
   },
 
   ios: {
@@ -74,6 +94,29 @@ const config: CapacitorConfig = {
      */
     SplashScreen: {
       launchAutoHide: false,
+    },
+
+    /**
+     * Make the Android keyboard actually shrink the WebView.
+     *
+     * Without this the IME never resizes the viewport, so anything anchored to the
+     * bottom of the viewport ends up underneath the keyboard. Measured on the Redmi /
+     * Android 15 target: `mIsInputViewShown=true` while `window.innerHeight` stayed at
+     * the full 904 CSS px, and a bottom sheet declared as `fixed bottom-0` /
+     * `max-h-[85vh]` therefore kept its geometry and had its buttons covered.
+     *
+     * Why the manifest alone is not enough: the activity runs edge-to-edge (the window
+     * reports `EDGE_TO_EDGE_ENFORCED` and `DRAWS_SYSTEM_BAR_BACKGROUNDS`) because
+     * `targetSdk 35` forces it on Android 15, so the IME arrives as an inset to consume
+     * rather than as a window resize. `android:windowSoftInputMode="adjustResize"` is
+     * still declared in AndroidManifest.xml — it is correct and harmless — but it does
+     * not move the viewport in this configuration.
+     *
+     * The plugin documents this option as the workaround for exactly that case: it
+     * resizes the WebView even when the app is drawing behind the status bar.
+     */
+    Keyboard: {
+      resizeOnFullScreen: true,
     },
   },
 }
