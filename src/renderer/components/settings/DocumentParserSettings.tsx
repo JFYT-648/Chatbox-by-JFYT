@@ -5,15 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import platform from '@/platform'
 import { getPlatformDefaultDocumentParser, useSettingsStore } from '@/stores/settingsStore'
-
-const ALL_PARSER_OPTIONS: {
-  value: DocumentParserType
-  label: string
-  desktopOnly?: boolean
-}[] = [
-  { value: 'local', label: 'Local', desktopOnly: true }, // Only available on desktop
-  { value: 'mineru', label: 'MinerU', desktopOnly: true }, // Only available on desktop (requires IPC)
-]
+import { getAvailableParserOptions, resolveCurrentParserType } from './documentParserOptions'
 
 const PARSER_DESCRIPTIONS: Partial<Record<DocumentParserType, string>> = {
   none: 'Only supports basic text files (.txt, .md, .json, code files, etc.). PDF and Office files need a parser with more capabilities.',
@@ -40,25 +32,13 @@ export function DocumentParserSettings({ showTitle = true }: DocumentParserSetti
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionResult, setConnectionResult] = useState<boolean | undefined>()
 
-  const parserOptions = useMemo(() => {
-    const isDesktop = platform.type === 'desktop'
-    return ALL_PARSER_OPTIONS.filter((opt) => {
-      if (opt.desktopOnly && !isDesktop) return false
-      return true
-    })
-  }, [])
+  const parserOptions = useMemo(() => getAvailableParserOptions(platform.type === 'desktop'), [])
 
   const storedParserType = documentParser?.type || getPlatformDefaultDocumentParser().type
-  // A stored type that is no longer offered (the removed Chatbox AI cloud parser,
-  // or a desktop-only parser on web) must never be shown as the selected value:
-  // fall back to the platform default so the select and the description agree.
-  const currentParserType = useMemo(() => {
-    if (storedParserType !== 'none' && parserOptions.some((opt) => opt.value === storedParserType)) {
-      return storedParserType
-    }
-    const fallback = getPlatformDefaultDocumentParser().type
-    return parserOptions.some((opt) => opt.value === fallback) ? fallback : parserOptions[0].value
-  }, [storedParserType, parserOptions])
+  const currentParserType = useMemo(
+    () => resolveCurrentParserType(storedParserType, getPlatformDefaultDocumentParser().type, parserOptions),
+    [storedParserType, parserOptions]
+  )
 
   const handleParserTypeChange = useCallback(
     (value: string | null) => {
