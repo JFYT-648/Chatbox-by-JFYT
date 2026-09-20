@@ -38,7 +38,6 @@
   "A serene mountain landscape at sunset": "A serene mountain landscape at sunset",
   "About": "About",
   "about-introduction": "A user-friendly AI desktop client that supports multiple advanced AI models, transforming cutting-edge artificial intelligence technology into an easy-to-use productivity tool.",
-  "about-slogan": "Boost your efficiency with AI, your ultimate copilot for work and learning",
   "Action": "Action",
   "Activate License": "Activate License",
   "Add": "Add",
@@ -1496,5 +1495,6 @@
   "Preview: a real conversation freezes this timestamp when it starts": "Preview: a real conversation freezes this timestamp when it starts",
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "Open the same preview from a conversation to see and copy the bytes that were actually sent.",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.",
-  "Send one message first, then this shows the prompt that was actually sent": "Send one message first, then this shows the prompt that was actually sent"
+  "Send one message first, then this shows the prompt that was actually sent": "Send one message first, then this shows the prompt that was actually sent",
+  "Customized build based on the official v{{version}}": "Customized build based on the official v{{version}}"
 }

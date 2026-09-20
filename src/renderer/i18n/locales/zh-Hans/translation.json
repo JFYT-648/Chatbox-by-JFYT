@@ -38,7 +38,6 @@
   "A serene mountain landscape at sunset": "宁静的日落山景",
   "About": "关于",
   "about-introduction": "一个简约强大的 AI 桌面客户端，支持最先进的多款大语言模型，让前沿的人工智能技术变成易于使用的生产力工具。",
-  "about-slogan": "用 AI 提高效率，工作学习的最佳搭档",
   "Action": "动作",
   "Activate License": "激活许可证",
   "Add": "添加",
@@ -1496,5 +1495,6 @@
   "Preview: a real conversation freezes this timestamp when it starts": "预演：真实会话在开始时冻结这个时间点",
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "想要看到并复制真实发出的字节，请到会话里打开同一个预览。",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "若会话开着 agent 模式，这段提示词会改为作为 Soul 的 overlay 注入。",
-  "Send one message first, then this shows the prompt that was actually sent": "先发一条消息，之后这里会显示实际发出去的提示词。"
+  "Send one message first, then this shows the prompt that was actually sent": "先发一条消息，之后这里会显示实际发出去的提示词。",
+  "Customized build based on the official v{{version}}": "基于官方 v{{version}} 的定制版"
 }

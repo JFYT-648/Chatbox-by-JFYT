@@ -49,13 +49,15 @@ function RouteComponent() {
             <Image h={100} w={100} mah={'20vw'} maw={'20vw'} src={iconPNG} />
             <Stack flex={1} gap="xxs">
               <Flex justify="space-between" align="center" wrap="wrap" gap={isSmallScreen ? 'xs' : 'sm'} rowGap="xs">
-                <Title order={5} lh={1.5} lineClamp={1} title={`Chatbox v${version.version}`}>
-                  Chatbox {/\d/.test(version.version) ? `(v${version.version})` : ''}
+                {/* 定制版身份:产品名与 electron-builder 的 productName 一致;版本号只在 tooltip 里留一份。 */}
+                <Title order={5} lh={1.5} lineClamp={1} title={`Chatbox by JFYT v${version.version}`}>
+                  Chatbox by JFYT
                 </Title>
 
                 <UpdateSection language={language} needCheckUpdate={version.needCheckUpdate} />
               </Flex>
-              <Text>{t('about-slogan')}</Text>
+              {/* 版本号从 useVersion() 插进来,不写死 —— 否则升版本时这里必然忘记改。 */}
+              <Text>{t('Customized build based on the official v{{version}}', { version: version.version })}</Text>
               <Text c="chatbox-tertiary">{t('about-introduction')}</Text>
 
               <Flex gap="sm">

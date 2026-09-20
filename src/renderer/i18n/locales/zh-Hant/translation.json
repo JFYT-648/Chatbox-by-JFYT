@@ -38,7 +38,6 @@
   "A serene mountain landscape at sunset": "日落時分寧靜的山景",
   "About": "關於",
   "about-introduction": "一款友善的 AI 桌上型用戶端，支援多種先進的 AI 模型，將尖端的 AI 技術轉化為易於使用的生產力工具。",
-  "about-slogan": "透過 AI 提升您的效率，您工作與學習的最佳搭檔",
   "Action": "動作",
   "Activate License": "啟用許可證",
   "Add": "新增",
@@ -1496,5 +1495,6 @@
   "Preview: a real conversation freezes this timestamp when it starts": "預演：真實工作階段會在開始時凍結這個時間點",
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "想要看到並複製真正送出的位元組，請到工作階段裡開啟同一個預覽。",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "若工作階段開著 agent 模式，這段提示詞會改為作為 Soul 的 overlay 注入。",
-  "Send one message first, then this shows the prompt that was actually sent": "先傳送一則訊息，之後這裡會顯示實際送出的提示詞。"
+  "Send one message first, then this shows the prompt that was actually sent": "先傳送一則訊息，之後這裡會顯示實際送出的提示詞。",
+  "Customized build based on the official v{{version}}": "基於官方 v{{version}} 的定製版"
 }
