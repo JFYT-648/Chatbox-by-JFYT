@@ -1496,5 +1496,6 @@
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "想要看到并复制真实发出的字节，请到会话里打开同一个预览。",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "若会话开着 agent 模式，这段提示词会改为作为 Soul 的 overlay 注入。",
   "Send one message first, then this shows the prompt that was actually sent": "先发一条消息，之后这里会显示实际发出去的提示词。",
-  "Customized build based on the official v{{version}}": "基于官方 v{{version}} 的定制版"
+  "Customized build based on the official v{{version}}": "基于官方 v{{version}} 的定制版",
+  "This is a customized build, not affiliated with the official release. Every link on this page points to the official Chatbox.": "这是定制版，与官方发布版无关联；本页所有链接均指向官方 Chatbox。"
 }

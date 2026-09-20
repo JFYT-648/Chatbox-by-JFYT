@@ -1496,5 +1496,6 @@
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "想要看到並複製真正送出的位元組，請到工作階段裡開啟同一個預覽。",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "若工作階段開著 agent 模式，這段提示詞會改為作為 Soul 的 overlay 注入。",
   "Send one message first, then this shows the prompt that was actually sent": "先傳送一則訊息，之後這裡會顯示實際送出的提示詞。",
-  "Customized build based on the official v{{version}}": "基於官方 v{{version}} 的定製版"
+  "Customized build based on the official v{{version}}": "基於官方 v{{version}} 的定製版",
+  "This is a customized build, not affiliated with the official release. Every link on this page points to the official Chatbox.": "這是定製版，與官方發行版無關聯；本頁所有連結均指向官方 Chatbox。"
 }

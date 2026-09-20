@@ -1496,5 +1496,6 @@
   "Open the same preview from a conversation to see and copy the bytes that were actually sent.": "Open the same preview from a conversation to see and copy the bytes that were actually sent.",
   "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.": "In a conversation with agent mode on, this prompt is injected as a Soul overlay instead.",
   "Send one message first, then this shows the prompt that was actually sent": "Send one message first, then this shows the prompt that was actually sent",
-  "Customized build based on the official v{{version}}": "Customized build based on the official v{{version}}"
+  "Customized build based on the official v{{version}}": "Customized build based on the official v{{version}}",
+  "This is a customized build, not affiliated with the official release. Every link on this page points to the official Chatbox.": "This is a customized build, not affiliated with the official release. Every link on this page points to the official Chatbox."
 }
