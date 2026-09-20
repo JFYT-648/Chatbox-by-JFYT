@@ -1,0 +1,81 @@
+import type { CapacitorConfig } from '@capacitor/cli'
+
+/**
+ * Capacitor configuration for the Android build of this fork.
+ *
+ * Upstream keeps no native project in the repository: `android/` and `ios/` were
+ * committed up to v1.15.4 and dropped afterwards, so the platform directory is
+ * generated with `npx cap add android` and this file carries the settings that
+ * used to live inside it. `pnpm mobile:sync:android` builds the renderer into
+ * `webDir` and copies it into the generated project.
+ *
+ * Identity deliberately matches the Windows build, which uses
+ * `appId: jfyt.chatbox.app` in electron-builder.yml. Windows is forced to that
+ * exact string; Android additionally requires it to be a valid Java package, and
+ * `jfyt.chatbox.app` already is one, so the two platforms agree verbatim. The
+ * shared identifier is also what isolates this build from the official Chatbox
+ * app on a device: Android derives both the install identity and the private
+ * data directory (`/data/data/<applicationId>/`) from it.
+ *
+ * Do not take the `appId` rename lightly once a build has shipped. The WebView
+ * origin decides which localStorage / IndexedDB data the app can see, and the
+ * applicationId decides which private directory holds the SQLite database, so
+ * changing either makes existing on-device data unreachable.
+ */
+const config: CapacitorConfig = {
+  appId: 'jfyt.chatbox.app',
+  appName: 'Chatbox by JFYT',
+  webDir: 'release/app/dist/renderer',
+
+  server: {
+    /**
+     * Pinned on purpose — do not remove.
+     *
+     * `androidScheme` sets the origin the WebView serves the app from, and the
+     * origin is what key-value storage, IndexedDB and (through
+     * `@capacitor-community/sqlite`) the WebView-side database identity hang
+     * off. Capacitor 5 shipped `http` and Capacitor 6 changed the default to
+     * `https`, which silently moved every user's data to a new origin. Writing
+     * the value down keeps that class of surprise out of a future Capacitor
+     * upgrade.
+     *
+     * `https` (the Capacitor 7 default) rather than upstream's `http`: upstream
+     * pinned `http` only to reverse the Capacitor 6 change for installs that had
+     * already stored data under it. This build has never shipped under any
+     * origin and is isolated from the official app by `appId`, so there is
+     * nothing to preserve, and `https` keeps the origin a secure context.
+     */
+    androidScheme: 'https',
+
+    /**
+     * Allows plain-HTTP endpoints, which the model providers need: `localhost`
+     * would otherwise be the only reachable host. Users point model settings at
+     * LAN addresses such as `http://192.168.1.x:11434` for Ollama or LM Studio,
+     * and Android blocks cleartext traffic by default from API 28 onward.
+     */
+    cleartext: true,
+  },
+
+  ios: {
+    scheme: 'Chatbox by JFYT',
+  },
+
+  plugins: {
+    /**
+     * The renderer paints its own startup splash (`.splash-screen` in
+     * `src/renderer/index.html`) and calls `SplashScreen.hide()` from
+     * `src/renderer/index.tsx` once the app is ready, so the native splash must
+     * not auto-hide early — otherwise the bare WebView flashes white before the
+     * renderer's first paint.
+     *
+     * No `androidSplashResourceName`: the generated project has no custom splash
+     * drawables, so the plugin falls back to the platform default instead of
+     * referencing a resource that does not exist.
+     */
+    SplashScreen: {
+      launchAutoHide: false,
+    },
+  },
+}
+
+export default config

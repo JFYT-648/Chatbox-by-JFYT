@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+                Deep links: jfyt-chatbox://
+
+                The scheme is owned by src/shared/deep-link.ts (DEEP_LINK_SCHEME),
+                which is the only place it is defined for the renderer; the app
+                receives links through App.addListener('appUrlOpen') in
+                src/renderer/platform/mobile_platform.ts. On Windows the same
+                constant is cross-checked against assets/installer.nsh by
+                .tools/tooling/verify-identity.cjs — no equivalent guard exists on
+                Android, so renaming the scheme there means editing this file by
+                hand or URL handling breaks silently.
+
+                launchMode is singleTask above, so an incoming link reuses the
+                running activity and Capacitor delivers it as an appUrlOpen event
+                rather than a cold start.
+
+                autoVerify is left unset rather than inherited from upstream's
+                manifest, which set it true: it only has meaning for http/https
+                App Links, and an explicit `false` here would merely restate the
+                default for a custom scheme.
+
+                No data scheme host is declared, so any jfyt-chatbox:// URL is
+                routed here and validated in JS: handleDeepLink() recognises
+                <scheme>://provider/import?config=<base64> and logs a warning for
+                anything else.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jfyt-chatbox" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
