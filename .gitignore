@@ -199,3 +199,16 @@ tmp_*.*
 
 # Local pnpm store accidentally created by pnpm install in worktrees
 .pnpm-store/
+
+# ---------------------------------------------------------------------------
+# 本定制分支的本地产物与验证材料。
+#
+# 这些规则以前只写在 `.git/info/exclude` 里 —— 那个文件**不随仓库分发**,所以换一台机器
+# clone 之后它们全部失效:`git status` 会出现 245 MB 的安装包,`git add -A` 还可能把它
+# 提交进去。放到这里才跟着仓库走。
+#
+# 注意 `.tools/tooling/` 与 `.tools/README.md` 是**要提交**的,所以只忽略下面两个子目录。
+# ---------------------------------------------------------------------------
+artifacts/
+.tools/evidence/
+.tools/node22/
