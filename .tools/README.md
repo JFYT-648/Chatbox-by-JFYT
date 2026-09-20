@@ -1,6 +1,8 @@
-# .tools —— 本地工具链与验证材料
+# .tools —— 工具链、脚本与验证材料
 
-> 本目录**已被 `.git/info/exclude` 忽略**,不进版本库,只存在于这台机器上。
+> **只有 `tooling/` 与本文件进版本库**;`node22/` 与 `evidence/` 由 `.git/info/exclude` 排除,
+> 只存在于本地。所以别人 clone 下来的检出里既没有便携 Node,也没有那些日志与截图 ——
+> 文档引用它们的地方,只在你自己的机器上点得开。
 > 面向 agent 的主文档在仓库根目录的 `AGENTS.md`。
 
 ---
@@ -9,9 +11,9 @@
 
 ```
 .tools/
-├── node22/        便携版 Node v22.14.0（仓库要求 >=22.13 <23，系统装的是 v24）
-├── tooling/       可复用脚本，见下表
-└── evidence/      验证证据（会被 AGENTS.md 引用）
+├── node22/        便携版 Node v22.14.0（本地，不进版本库）
+├── tooling/       可复用脚本，见下表（在版本库里）
+└── evidence/      验证证据：日志与截图（本地，不进版本库）
 ```
 
 ---
@@ -62,7 +64,7 @@ $env:PATH = "$node22;" + $env:PATH
 # 直接求值
 & "$node22\node.exe" .tools\tooling\cdp-eval.mjs "document.body.innerText.slice(0,500)"
 
-# 用现成表达式 + 强制桌面视口（本机 150% 缩放会触发窄屏布局，见 AGENTS.md 5.3）
+# 用现成表达式 + 强制桌面视口（本机 150% 缩放会触发窄屏布局，见 AGENTS(下).md 的 P.3）
 & "$node22\node.exe" .tools\tooling\cdp-eval.mjs --file .tools\tooling\cdp-expressions\probe-desktop.js --viewport 1400x900
 
 # 截图
@@ -81,6 +83,10 @@ node .tools\tooling\capture-ui.mjs
 ---
 
 ## `evidence/`
+
+> ⚠️ **本目录不进版本库**(里面是日志与界面截图,含本机细节)。下面这张表描述的是**本地那份**;
+> 公开仓库里没有它,所以别处引用这些文件名时,只有在你自己机器上才找得到。
+> 需要复核时照本节末尾「验证安装/卸载残留」重新生成即可。
 
 | 文件 | 内容 |
 |---|---|
