@@ -149,7 +149,7 @@ public void onCreate(Bundle savedInstanceState) {
 
 ### P.13 MIUI 禁止 `adb shell input` 与 `settings put` —— 自动化点击/唤醒在这台设备上不可行
 
-在这台真机(Redmi 24069RA21C / Android 15 / MIUI)上**实测**(2026-09-20,设备 `248311d1`):
+在这台真机(Redmi 24069RA21C / Android 15 / MIUI)上**实测**(2026-09-20,设备 `<device-serial>`):
 
 | 命令 | 结果 |
 |---|---|
@@ -476,13 +476,13 @@ Compare-Object (Get-Content .tools\evidence\before.txt) (Get-Content .tools\evid
 
 ```powershell
 & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
-  -File .tools\tooling\android-acceptance.ps1 -Device 248311d1
+  -File .tools\tooling\android-acceptance.ps1 -Device <device-serial>
 ```
 
 **prompt 注入证据**(桌面 / 移动端各一遍,两条都要跑,见 `.tools/evidence/PROMPT-DUMP-STATUS.md`):
 
 ```powershell
-$repo='C:\Users\Administrator\Desktop\work\chatbox-custom'; $node22="$repo\.tools\node22"; Set-Location $repo
+$repo='<你的检出路径>'; $node22="$repo\.tools\node22"; Set-Location $repo
 Remove-Item Env:CHATBOX_BUILD_TARGET,Env:CHATBOX_BUILD_PLATFORM -ErrorAction SilentlyContinue
 & "$node22\node.exe" "node_modules\vitest\vitest.mjs" run --config .tools/tooling/vitest.prompt-assembly.config.ts
 $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
@@ -648,7 +648,7 @@ Get-ChildItem "$repo\artifacts" -Filter *android*.apk |
 [1] Preconditions
   size   : 34,027,521 B (32.45 MB)
   sha256 : 2AAF171FB77447F37A45083C6D6F7116B3F4DCB3EA34637C2B93024797EA1C8D
-  device : 248311d1    model 24069RA21C  sdk=35  abi=arm64-v8a
+  device : <device-serial>    model 24069RA21C  sdk=35  abi=arm64-v8a
 [8] Screenshot          89,262 B  png=True  sha256=11C425C4EADF5176
 [13] Deep link: screenshot + OCR of where it landed
   148,208 B  sha256=FF867CFD69ED2BDD   (differs from the launch screenshot)

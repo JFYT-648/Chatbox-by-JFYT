@@ -12,7 +12,7 @@
 | `windows` | **不含 `android/` 目录**,只剩 Electron 端(见第 8 章) | 只做 Windows 端时用它,克隆/打包都更轻 |
 
 ```powershell
-$git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+$git = 'C:\Program Files\Git\cmd\git.exe'; $repo = '<你的检出路径>'
 & $git -C $repo branch -vv        # 看三个分支各指向哪
 ```
 
@@ -49,7 +49,7 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 
 ```powershell
 $git = 'C:\Program Files\Git\cmd\git.exe'
-$repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+$repo = '<你的检出路径>'
 & $git -C $repo rev-list --count 0cf406cb..HEAD      # 提交数
 & $git -C $repo diff --shortstat 0cf406cb..HEAD      # 文件数与增删行数
 ```
@@ -98,7 +98,7 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 仓库内已有便携版 Node 22,**用它,不要用系统的**:
 
 ```powershell
-$repo   = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+$repo   = '<你的检出路径>'
 $node22 = "$repo\.tools\node22"
 $env:PATH = "$node22;" + $env:PATH
 Set-Location $repo
@@ -144,7 +144,7 @@ $env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-
 
 ```powershell
 # 前置（每次新开 shell 都要）
-$repo   = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+$repo   = '<你的检出路径>'
 $node22 = "$repo\.tools\node22"
 $env:PATH = "$node22;" + $env:PATH
 Set-Location $repo
@@ -358,7 +358,7 @@ agent 模式下它等于 `systemPrompt`;chat 模式下等于**注入后那条 sy
 | `androidScheme` | **`'https'`,显式写死在 `capacitor.config.ts`** | 它决定 WebView 的 origin,origin 决定 localStorage/IndexedDB 归属。Capacitor 5→6 变过一次默认值并导致历史数据丢失,上游正是因此在配置里手写。本项目是全新身份、未在任何 origin 下发布过,所以取 Capacitor 7 默认的 `https`(而非上游的 `http`),保留安全上下文 |
 | `cleartext` | `true` | 模型设置里要能填局域网地址(如 `http://192.168.1.x:11434` 的 Ollama);Android 9+ 默认禁明文 |
 | 深链 scheme | `jfyt-chatbox` | 定义在 `src/shared/deep-link.ts` 的 `DEEP_LINK_SCHEME`,在 `AndroidManifest.xml` 里注册 `VIEW` + `DEFAULT` + `BROWSABLE` |
-| release 签名 | `android/keystore.properties` → `android/keys/jfyt-chatbox-release.jks`(alias `jfyt-chatbox`,RSA 4096) | 密钥**在仓库目录内**但**不在版本库里**(`android/keys/.gitignore` 默认拒绝)。第二份独立副本:`D:\work2\keystore\`(见 5.3) |
+| release 签名 | 本仓库自己的 keystore(RSA 4096),由 `android/keystore.properties` 条件式启用 | 密钥**在仓库目录内**但**不在版本库里**(所在目录是**默认拒绝**规则)。仓库外另有一份独立副本(见 5.3) |
 
 **改协议名必须改两处,而且第二处不会自己报错**:`src/shared/deep-link.ts` 与 `android/app/src/main/AndroidManifest.xml`。Windows 侧有 `verify-identity.cjs` 交叉校验 `installer.nsh`,**安卓侧没有等价的守护** —— 漏改的表现是「应用被正确拉起,但路由被静默跳过」。`.tools/tooling/verify-android-identity.cjs` 里的深链检查能抓到这个(它要求 `VIEW`+`DEFAULT`+`BROWSABLE` 齐备,已做变异测试验证「有牙」),所以**改完就手动跑它**。
 
@@ -378,15 +378,14 @@ OK  deep-link scheme agrees with src/shared/deep-link.ts   jfyt-chatbox
 
 | 项 | 值 |
 |---|---|
-| keystore | `android/keys/jfyt-chatbox-release.jks`(**在仓库目录内,但不在版本库里**) |
-| 凭据 | `android/keys/KEYSTORE-CREDENTIALS.txt`(store / key 两套密码) |
-| 第二份独立副本 | `D:\work2\keystore\`(同一密钥,已实测字节一致) |
-| 为什么能放在仓库里 | 该目录的 `.gitignore` 是**默认拒绝**(`*` + 只放行 `.gitignore` / `README.md`),所以里面新增任何文件都不会被提交 |
-| alias | `jfyt-chatbox`,RSA 4096,有效期 10000 天 |
-| DN | `CN=Chatbox by JFYT, OU=Android, O=JFYT, L=Unknown, ST=Unknown, C=CN` |
-| keystore 文件 SHA256 | `99FF726FFAA14D4EC834960E91E0F6D62AB89E2C183452BABD2D02FFF1CCAA54` |
+| keystore | 放在**仓库目录内**一个被忽略的目录里(不在版本库) |
+| 凭据 | 与 keystore 放在一起,同样不在版本库里 —— 要跟密钥一起备份 |
+| 独立副本 | 仓库外另有一份(与仓库内那份已实测字节一致);**两份都要留** |
+| 为什么放在仓库里也安全 | 所在目录的 `.gitignore` 是**默认拒绝**(`*` + 白名单),里面新增任何文件都不会被提交 |
+| 规格 | alias `jfyt-chatbox`,RSA 4096,有效期 10000 天 |
+| DN | `CN=Chatbox by JFYT, OU=Android, O=JFYT, C=CN` |
 
-> ⚠️ **别把名字写进 `.gitignore` 来当防线。** 原先 `android/.gitignore` 只有 `*.jks` / `*.keystore` —— 它挡住了密钥,却**没挡 `KEYSTORE-CREDENTIALS.txt`**,而那个文件是明文密码。`git add android` 会连密码一起提交。现在两层都堵上了:目录级默认拒绝 + 文件名规则(含 `*password*.txt`)。凡是保护密钥,一律用"默认拒绝 + 白名单",而不是枚举要防的名字。
+> ⚠️ **别把名字写进 `.gitignore` 来当防线。** 原先 `android/.gitignore` 只有 `*.jks` / `*.keystore` —— 它挡住了密钥,却**没挡那个明文记着密码的文件**。`git add android` 会连密码一起提交。现在两层都堵上了:目录级默认拒绝 + 文件名规则(含 `*password*.txt`)。凡是保护密钥,一律用"默认拒绝 + 白名单",而不是枚举要防的名字。
 
 **`keystore.properties` 与 `*.jks` 都不在版本库里,也绝不要提交。** 值得单独说清为什么:release key 是这个 `applicationId` 的**永久身份** —— 丢了它,已安装的用户永远收不到更新(Android 拒绝用不同密钥签名的覆盖安装);泄露了它,任何人都能签出可覆盖安装的假更新。所以 `.jks` 与密码必须一起备份到**至少两个互相独立的地方**。
 
@@ -399,7 +398,7 @@ OK  deep-link scheme agrees with src/shared/deep-link.ts   jfyt-chatbox
   Select-String 'SHA256'
 ```
 
-2026-09-20 把 `storeFile` 从 `D:/work2/...` 改到 `../keys/...` 后实测:`BUILD SUCCESSFUL`,产物与改路径前**逐字节相同**(当时的 `D1CE354E…`),证书仍是 `F1:22:CC:56:…` —— 三个证据齐了才敢说"换路径没换密钥"。(那次的包后来被"修完 P.22–P.24"的新构建覆盖了,新包哈希见第 8 章;这条记录只用于证明**换密钥路径没有换密钥**。)
+2026-09-20 把 `storeFile` 从仓库外的绝对路径改到仓库内的相对路径后实测:`BUILD SUCCESSFUL`,产物与改路径前**逐字节相同**(当时的 `D1CE354E…`),证书仍是 `F1:22:CC:56:…` —— 三个证据齐了才敢说"换路径没换密钥"。(那次的包后来被"修完 P.22–P.24"的新构建覆盖了,新包哈希见第 8 章;这条记录只用于证明**换密钥路径没有换密钥**。)
 
 实测指纹(2026-09-20):release 包 `F1:22:CC:56:E9:35:7E:F2:C3:4D:1C:20:09:1A:29:00:90:0C:C4:97:EE:B0:AD:DD:2C:92:4A:F2:A1:89:57:4A`;debug 包 `4D:E7:24:13:61:08:87:83:6B:32:31:E0:E1:1F:0D:47:72:58:B4:6F:2B:BA:1E:38:16:DD:68:AE:68:CD:C1:F8`(两者不同 = release 用的确实是自己的密钥,不是 debug key)。
 
@@ -408,7 +407,7 @@ OK  deep-link scheme agrees with src/shared/deep-link.ts   jfyt-chatbox
 **每个新开的 shell 都要先设这些环境变量**(`D:\work2\android-env.ps1` 里已封装,但它把 `JAVA_HOME` 指向 JDK 17,需要覆盖):
 
 ```powershell
-$repo='C:\Users\Administrator\Desktop\work\chatbox-custom'; $node22="$repo\.tools\node22"
+$repo='<你的检出路径>'; $node22="$repo\.tools\node22"
 $env:ANDROID_HOME='D:\work2\android-sdk'; $env:ANDROID_SDK_ROOT='D:\work2\android-sdk'
 $env:JAVA_HOME='D:\work2\jdk-21.0.2'; $env:GRADLE_USER_HOME='D:\work2\gradle-home'
 $env:PATH = "D:\work2\jdk-21.0.2\bin;$node22;" + $env:PATH
@@ -425,7 +424,7 @@ Set-Location "$repo\android"
 
 # 3) 真机验收（退出码 0 = 全过；-Untrusted 跳过卸载等破坏性步骤）
 & "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
-  -File "$repo\.tools\tooling\android-acceptance.ps1" -Device 248311d1
+  -File "$repo\.tools\tooling\android-acceptance.ps1" -Device <device-serial>
 ```
 
 顺序很重要:`mobile:sync:android` = `build:renderer && delete-sourcemaps && cap sync android`。**sourcemap 清理必须发生在 `cap sync` 之前** —— `cap sync` 会把 `release/app/dist/renderer` 整个拷进 `android/app/src/main/assets/public/`。历史上这两步的顺序错了,结果 389 个 `.map` 直接进 APK(见「下」篇 P.17)。
@@ -434,7 +433,7 @@ Set-Location "$repo\android"
 
 | # | 现象 | 根因 | 解法 |
 |---|---|---|---|
-| 1 | `gradlew` 卡在下载 Gradle 发行包然后 10 秒超时失败 | 不设 `GRADLE_USER_HOME` 时 Gradle 回落到 `C:\Users\Administrator\.gradle`(不存在),于是去 `services.gradle.org` 下 `gradle-8.11.1-all.zip` —— 而**官方源在这条网络上被限速到 39 KB/s**(实测 845 KB / 21.5 s),210 MB 要 1.5 小时。腾讯镜像 `mirrors.cloud.tencent.com/gradle/` 实测 **2301 KB/s**,快 59 倍 | `$env:GRADLE_USER_HOME='D:\work2\gradle-home'`(发行包已补进缓存),或先 `. D:\work2\android-env.ps1` |
+| 1 | `gradlew` 卡在下载 Gradle 发行包然后 10 秒超时失败 | 不设 `GRADLE_USER_HOME` 时 Gradle 回落到 `%USERPROFILE%\.gradle`(不存在),于是去 `services.gradle.org` 下 `gradle-8.11.1-all.zip` —— 而**官方源在这条网络上被限速到 39 KB/s**(实测 845 KB / 21.5 s),210 MB 要 1.5 小时。腾讯镜像 `mirrors.cloud.tencent.com/gradle/` 实测 **2301 KB/s**,快 59 倍 | `$env:GRADLE_USER_HOME='D:\work2\gradle-home'`(发行包已补进缓存),或先 `. D:\work2\android-env.ps1` |
 | 2 | 编译报 **「无效的源发行版:21」**(`Invalid source release: 21`) | 所有 Capacitor 插件的 `android/build.gradle` 以及 `android/app/capacitor.build.gradle` 都写死 `sourceCompatibility/targetCompatibility = JavaVersion.VERSION_21`,而它们用的是 `compileOptions`、**没有声明 Java toolchain** —— 于是 AGP 用**跑 Gradle 的那个 JVM** 去编译它们。JDK 17 的 javac 不支持 `--release 21`。(只"发现"JDK 21 不够:那只会让 Kotlin toolchain 满足,`compileDebugJavaWithJavac` 仍失败) | 让 Gradle **自己跑在** JDK 21 上:`$env:JAVA_HOME='D:\work2\jdk-21.0.2'` 且把它加到 `PATH` 最前。AGP 8.7 的最低下限其实是 17,用 21 更宽裕 |
 | 3 | release 打包报 `OutOfMemoryError: Java heap space` | `android/gradle.properties` 把 `org.gradle.jvmargs` 钉在 `-Xmx1536m`,而 release 要把 37 MB 的 web 产物(历史上是 93 MB)压实进 APK,`:app:compressReleaseAssets` 会撑爆 1536m | `$env:GRADLE_OPTS='-Xmx4096m'`(**环境变量优先于** `org.gradle.jvmargs`,所以不用改仓库里那个值) |
 
@@ -483,12 +482,12 @@ Set-Location "$repo\android"
 
 ## 7. 隐私与协作约定
 
-1. **禁止读取 `%APPDATA%\xyz.chatboxapp.app`** —— 那是用户安装的正式版数据,内含其「已归档对话」与「我创建和添加的搭档」,用户明确要求不要访问
-2. **禁止读取 `C:\Users\Administrator\Desktop\work\截图\`** 之外无关的个人目录
+1. **不要读取 `%APPDATA%\xyz.chatboxapp.app`** —— 那是**另一份** Chatbox 安装的用户数据,与本项目无关
+2. **不要读取与本次工作无关的个人目录**(截图、文档等)
 3. **删除非本次工作的文件前必须先征求用户同意**(用户担心存储空间)
 4. 调试请用 dev 或打包版自己的 userData 目录,不要碰正式版
 5. 用户使用中文,交流与文档用中文
-6. **仓库外有三处重要资产不要误删**:`D:\work2\keystore\`(安卓发布密钥的**第二份**副本 + 凭据;权威副本在仓库内 `android/keys/`)、`D:\work2`(Android SDK / JDK 21 / Gradle 缓存)、`D:\work2\delivery\`(交付副本)。密钥的两份都要留 —— 理由见 5.3
+6. **仓库外有几处重要资产不要误删**:安卓工具链目录(Android SDK / JDK 21 / Gradle 缓存,见 2.5)、发布密钥的**第二份**备份(见 5.3)、交付副本目录。密钥的两份都要留 —— 理由见 5.3
 7. **密钥就放在 `android/keys/` 里**,由该目录的默认拒绝 `.gitignore` 保护。提交前仍然要 `git status --porcelain` 目视确认一次(见「下」篇第 4 章待办 #2)
 
 ---
