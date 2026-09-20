@@ -12,8 +12,8 @@
 | 项 | 值 |
 |---|---|
 | 上游基线 | commit `0cf406cb`(release 1.23.3) |
-| 定制提交 | `0cf406cb..HEAD`,**17 个**(Windows 阶段 11 个 + 安卓阶段 6 个,见下表) |
-| 相对上游改动量 | **162 个文件,+3397 / −4837 行** |
+| 定制提交 | `0cf406cb..HEAD`,**18 个**(Windows 阶段 11 个 + 安卓阶段 7 个,见下表) |
+| 相对上游改动量 | **162 个文件,+3800 / −4837 行** |
 | 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由;移动端用 Capacitor 7(同一套 renderer 产物) |
 | 包管理 | pnpm workspace(`.` / `packages/*` / `release/app`) |
 
@@ -22,8 +22,8 @@
 ```powershell
 $git = 'C:\Program Files\Git\cmd\git.exe'
 $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
-& $git -C $repo rev-list --count 0cf406cb..HEAD      # 17
-& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 162 files changed, 3397 insertions(+), 4837 deletions(-)
+& $git -C $repo rev-list --count 0cf406cb..HEAD      # 18
+& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 162 files changed, 3800 insertions(+), 4837 deletions(-)
 ```
 
 **两个阶段要分开看**,因为安卓阶段是从上面的分界点才开始的:
@@ -31,7 +31,10 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 | 阶段 | 提交区间 | 提交数 | 改动量 |
 |---|---|---|---|
 | Windows/Electron(含安卓平台工程与深链解析修复) | `0cf406cb..3385df89` | 11 | 152 个文件,+3041 / −4750 |
-| 安卓专项(第四批:头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..HEAD` | 6 | 15 个文件,+369 / −100 |
+| 安卓专项(头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..c27042c6` | 6 | 15 个文件,+369 / −100 |
+| 文档(本次这份 `AGENTS.md` 的安卓章节) | `c27042c6..HEAD` | 1 | 1 个文件,+435 / −32 |
+
+最后一行只动文档,**不改代码**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在 Windows 阶段与文档阶段各改过一次),**不能直接相加** —— 总数一律以第 1 章那两条命令的输出为准。列出这一行是为了让「提交数 18」与「代码改动量」不再互相矛盾。
 
 **`3385df89` 是安卓阶段的第一条实质提交**(`fix: route deep links by parsing host and path instead of URL.hostname`),`android/` 工程本身在 `e7604e38` 加入。要单独看安卓改了什么:
 
@@ -194,6 +197,7 @@ Set-Location $repo
 | `a29e22ec` | 断掉日志审计漏掉的 3 个 `chatboxai.app` 调用:`useVersion.checkNeedUpdate` / `RemoteDialogWindow` 的 `dialog_config` / `useCopilots.listCopilotsByCursor`(均在数据层早返回,调用点与 UI 保留) |
 | `64e3a51a` | 预置搭档头像去掉 `static.chatboxai.app`(7 处 `picUrl`,走 `Avatar.tsx` 的本地 fallback);提供方设置页的 Setup guide 去链接留文字 |
 | `c27042c6` | release 改用本仓库自己的密钥签名(`android/app/build.gradle` 条件式读 `keystore.properties`;`android/.gitignore` 放开 `*.jks` / `*.keystore` / `keystore.properties`,见 5.3) |
+| `107fd0f0` | 把安卓端的结论写成第 5 章 + 6.11–6.20 + 7.2 + 9.2/9.3(纯文档) |
 
 ---
 
