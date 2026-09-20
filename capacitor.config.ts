@@ -54,26 +54,6 @@ const config: CapacitorConfig = {
      * and Android blocks cleartext traffic by default from API 28 onward.
      */
     cleartext: true,
-
-    /**
-     * Let Capacitor handle the system-bar margins under Android 15's forced
-     * edge-to-edge.
-     *
-     * `targetSdk 35` means Android 15 lays the window out behind the status bar
-     * and the gesture bar whether we ask for it or not. Capacitor 7's default
-     * here is `disable`, which measured out as: the WebView keeps
-     * `window.innerHeight` at the full 904 CSS px even while the IME is shown
-     * (`mInputIsViewShown=true`), so a bottom sheet declared as
-     * `fixed bottom-0` / `max-h-[85vh]` stays put and the keyboard simply covers
-     * its buttons.
-     *
-     * `auto` (not `force`) is the documented value for exactly this case: it
-     * applies the adjustment on Android 15 when
-     * `windowOptOutEdgeToEdgeEnforcement` is absent, i.e. when the system is
-     * forcing edge-to-edge, and stays out of the way elsewhere. Capacitor 8 is
-     * scheduled to make `auto` the default.
-     */
-    adjustMarginsForEdgeToEdge: 'auto',
   },
 
   ios: {

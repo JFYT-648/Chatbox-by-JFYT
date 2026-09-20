@@ -40,6 +40,13 @@ export default class MobilePlatform extends MobileSQLiteStorage implements Platf
       console.debug('App URL opened:', event.url)
       this.handleDeepLink(event.url)
     })
+
+    // 返回键(含返回手势)。必须在平台层注册且只注册一次:一旦有 JS 监听,
+    // Capacitor 就不再自动弹 history，改由这个 handler 决定先关弹窗还是后退。
+    // 详见 android_back_button.ts 顶部注释。
+    void import('./android_back_button')
+      .then(({ installAndroidBackButtonHandler }) => installAndroidBackButtonHandler())
+      .catch((error) => console.warn('Failed to install Android back button handler:', error))
   }
 
   // 处理深度链接

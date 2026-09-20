@@ -18,6 +18,10 @@ vi.mock('@/i18n/locales', () => ({ languageNameMap: { en: 'English' } }))
 vi.mock('@/hooks/useScreenChange', () => ({ useIsSmallScreen: () => false }))
 vi.mock('../layout/Overlay', () => ({
   Modal: ({ opened, children }: { opened: boolean; children: ReactNode }) => (opened ? <div>{children}</div> : null),
+  // AdaptiveModal reads the overlay stack to know whether it is the top-most layer; that
+  // gate drives both ESC and the Android back button. This test stubs the whole module,
+  // so the export has to be present or the component throws on mount.
+  useOverlayManager: () => true,
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 

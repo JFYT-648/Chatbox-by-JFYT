@@ -5,7 +5,13 @@ import { useEffect, useId } from 'react'
 // Global overlay stack management
 export const overlayStackAtom = atom<string[]>([])
 
-// Custom Hook to manage any overlay component
+/**
+ * 注册/注销遮罩层,并告知自己是否在最上层。
+ *
+ * 最上层这个判断原来只用于"只有最上层响应 ESC";返回键(Android 返回手势)复用同一套
+ * 栈:只有最上层的遮罩才关掉自己。见 components/layout/Overlay.tsx 里的 `overlayStackAtom`
+ * 与 platform/android_back_button.ts。
+ */
 export const useOverlayManager = (opened?: boolean) => {
   const id = useId()
   const stack = useAtomValue(overlayStackAtom)
