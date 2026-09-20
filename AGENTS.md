@@ -40,8 +40,8 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 | 项 | 值 |
 |---|---|
 | 上游基线 | commit `0cf406cb`(release 1.23.3) |
-| 定制提交 | `0cf406cb..HEAD`,**18 个**(Windows 阶段 11 个 + 安卓阶段 7 个,见下表) |
-| 相对上游改动量 | **162 个文件,+3800 / −4837 行** |
+| 定制提交 | `0cf406cb..HEAD`,**26 个**(见下表) |
+| 相对上游改动量 | **172 个文件,+4580 / −4869 行** |
 | 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由;移动端用 Capacitor 7(同一套 renderer 产物) |
 | 包管理 | pnpm workspace(`.` / `packages/*` / `release/app`) |
 
@@ -50,8 +50,8 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 ```powershell
 $git = 'C:\Program Files\Git\cmd\git.exe'
 $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
-& $git -C $repo rev-list --count 0cf406cb..HEAD      # 18
-& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 162 files changed, 3800 insertions(+), 4837 deletions(-)
+& $git -C $repo rev-list --count 0cf406cb..HEAD      # 26
+& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 172 files changed, 4580 insertions(+), 4869 deletions(-)
 ```
 
 **两个阶段要分开看**,因为安卓阶段是从上面的分界点才开始的:
@@ -60,15 +60,15 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 |---|---|---|---|
 | Windows/Electron(含安卓平台工程与深链解析修复) | `0cf406cb..3385df89` | 11 | 152 个文件,+3041 / −4750 |
 | 安卓专项(头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..c27042c6` | 6 | 15 个文件,+369 / −100 |
-| 文档(本次这份 `AGENTS.md` 的安卓章节) | `c27042c6..HEAD` | 1 | 1 个文件,+435 / −32 |
+| 安卓三修 + 文档(安全区/键盘/返回键、产物验收、本次这份文档的拆分) | `c27042c6..HEAD` | 9 | 见下方命令 |
 
-最后一行只动文档,**不改代码**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在 Windows 阶段与文档阶段各改过一次),**不能直接相加**。
+最后两行几乎只动文档,**不改代码逻辑**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在多个阶段各改过一次),**不能直接相加**。
 
 > ⚠️ **上表的「提交数」天生追不上自己**。每次只改这份文档的提交,都会让「第 1 章的提交数」与「真实提交数」差 1 —— 这是自指,不是笔误。所以:
 >
 > - **第 1 章那两个数字以实测为准,不要信本文写死的值**
 > - 想知道真实值就**直接跑第 1 章那两条命令**,不要数本文的表格
-> - 表格里给出的值只是**写这份文档时的快照**:`18` 是 `107fd0f0` 那一刻的数字;之后每多一条纯文档提交(包括你正在读的这个版本自己)就 +1
+> - 这里写的 `26` / `172 文件,+4580 / −4869` 是 **`738758e1`(文档拆分那次提交)那一刻的实测值**;之后每多一条提交就变。历史上这组数字被写错过一次:`18` 曾经停在 `107fd0f0`,后来一直没人更新 —— **教训就是别信写死的值**。
 
 **`3385df89` 是安卓阶段的第一条实质提交**(`fix: route deep links by parsing host and path instead of URL.hostname`),`android/` 工程本身在 `e7604e38` 加入。要单独看安卓改了什么:
 
@@ -232,6 +232,10 @@ Set-Location $repo
 | `64e3a51a` | 预置搭档头像去掉 `static.chatboxai.app`(7 处 `picUrl`,走 `Avatar.tsx` 的本地 fallback);提供方设置页的 Setup guide 去链接留文字 |
 | `c27042c6` | release 改用本仓库自己的密钥签名(`android/app/build.gradle` 条件式读 `keystore.properties`;`android/.gitignore` 放开 `*.jks` / `*.keystore` / `keystore.properties`,见 5.3) |
 | `107fd0f0` | 把安卓端的结论写成第 5 章 + 6.11–6.20 + 7.2 + 9.2/9.3(纯文档) |
+| `8724c2e2` | 把 release 密钥放进仓库内 `android/keys/`,由该目录的**默认拒绝** `.gitignore` 保护(见 5.3) |
+| `d0781100` | **修两个安卓缺陷**:① 安全区模块被 `CHATBOX_BUILD_PLATFORM === 'ios'` 门控整块 tree-shake,四个 CSS 变量从未被填;② 键盘覆盖底部弹窗(根因是 Android 15 的 edge-to-edge,不是 `windowSoftInputMode`)。见「下」篇 P.22 / P.23 |
+| `4f5d49dd` | **修第三个安卓缺陷**:手势返回被原生历史回退吃掉,顶层弹层不关。新增 `android_back_button.ts` + 7 个单测,`AdaptiveModal`(107 处调用)统一挂拦截器。见「下」篇 P.24 |
+| `738758e1` | 把 `AGENTS.md` 拆成上篇(本文)+ **`AGENTS(下).md`**;24 条陷阱编号 `6.n` → `P.n`,并新写 `P.22`–`P.24` |
 
 ---
 
