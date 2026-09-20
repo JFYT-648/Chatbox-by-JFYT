@@ -550,14 +550,16 @@ el.dispatchEvent(new Event('input', { bubbles: true }))
 
 | 文件 | 说明 |
 |---|---|
-| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,245,106,189 B(233.7 MB) |
+| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,245,099,604 B(233.7 MB) |
 | `...Setup.exe.blockmap` | 增量更新用 |
 | `alpha.yml` | electron-builder 更新元数据 |
 | `README.md` | 该目录的说明 |
 
-SHA256:`BBAEE55F7C7EEC453BAE5B1F4ADBB1D482F2BD2F83DB93F58D72AD8F27802566`
+SHA256:`CF17C7A98F854162A6551204DB65DC9AAF978902BF15E2CDD4D81BB88497BAF1`
 
-> 📌 **这一版包含两个 Windows 端定制**:`51d1cf38` 的 `quitOnClose`(点叉号退出应用)与「完整提示词」预览面板。上一版是 245,077,866 B / `8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564` —— **已被覆盖**,`artifacts/` 里现在只有新版。
+> 📌 **这一版含三处 Windows 端定制**:`51d1cf38` 的 `quitOnClose`(点叉号退出应用)、`8437a7a9` 的「完整提示词」预览、`c6b10881` + `cee57a73` 的 About 页定制身份。
+> 更早两版(245,106,189 B / `BBAEE55F…`、245,077,866 B / `8C9D541E…`)都**已被覆盖**,`artifacts/` 里现在只有最新版。
+> 这一版比上一版**小 6.5 KB** —— About 页那次删掉了 `UpdateSection` 家族的 151 行死代码,净减 178 行。
 
 免安装版(x64)在 `release/build/win-unpacked/`;arm64 免安装版已删(安装包里仍含 arm64)。
 
@@ -567,15 +569,18 @@ SHA256:`BBAEE55F7C7EEC453BAE5B1F4ADBB1D482F2BD2F83DB93F58D72AD8F27802566`
 
 | 种类 | 位置 | 字节 | SHA256 |
 |---|---|---|---|
-| **release(已签名,发这个)** | `artifacts/Chatbox_by_JFYT-1.23.3-android-release-signed.apk` | **34,027,521**(32.45 MB) | `2AAF171FB77447F37A45083C6D6F7116B3F4DCB3EA34637C2B93024797EA1C8D` |
-| debug(排查用) | `artifacts/Chatbox_by_JFYT-1.23.3-android-debug(不要分发).apk` | **52,644,062**(50.21 MB) | `9C1BBF170198C71EBB3180F83C33B6976821A0DFEF8236A49CD942A3F186690A` |
+| **release(已签名,发这个)** | `artifacts/Chatbox_by_JFYT-1.23.3-android-release-signed.apk` | **34,033,491**(32.45 MB) | `DB67815F383C346C8753804C5C762EE2E80C187854F868F6EB4F7920C500CC6B` |
+| debug(排查用) | `artifacts/Chatbox_by_JFYT-1.23.3-android-debug(不要分发).apk` | **52,644,325**(50.21 MB) | `4B024202D7481AF13BAA8682D32288F76624BD6A95C4DCF29B9EE5D2D06CCCBA` |
 | 构建中间产物 | `android/app/build/outputs/apk/{release/app-release.apk, debug/app-debug.apk}` | 同上 | 同上 |
 | 交付副本 | `D:\work2\delivery\Chatbox_by_JFYT-1.23.3-{release-signed,debug}.apk` | 同上 | 同上 |
 
 签名:release 用本仓库自己的密钥(`F1:22:CC:56:…`,见 5.3);debug 用 debug key(`4D:E7:24:13:…`)。两者不同 = release 没被 debug key 顶替。
 
-> 📌 **现在这个 release 包 = 修完三个安卓缺陷之后的那一版**(安全区变量未填、键盘遮弹窗、返回键关错层,见 P.22–P.24)。
-> 上一版(不含这三个修复)是 34,024,502 B / `D1CE354E52D77420FF509E73A9493BA12E48F2CFD59E1CE5C2E240977DBCDCDF` —— **已被覆盖**,`artifacts/` 与 `D:\work2\delivery\` 现在两处都是新版。要旧包得从这两处之外的历史副本取,别以为磁盘上还有。
+> 📌 **现在这个 release 包 = 修完三个安卓缺陷之后、并且含本轮共享代码改动的那一版**(安全区变量未填、键盘遮弹窗、返回键关错层,见 P.22–P.24;再加上关闭按钮开关、提示词预览、About 页定制身份 —— 后两者是共享 renderer 代码,安卓端自动生效)。
+>
+> ⚠️ **本轮这个安卓包没有跑真机验收。** 改动只落在共享 renderer 层,用户明确表示这次不用测、由他稍后自测。所以 3.3 章那个「18/18 通过」属于**上一版**,别把它的覆盖率套到这一版上。
+>
+> 更早两版(34,027,521 B / `2AAF171F…`、34,024,502 B / `D1CE354E…`)都已**被覆盖**,`artifacts/` 与 `D:\work2\delivery\` 两处现在都是最新版。要旧包得从这两处之外的历史副本取,别以为磁盘上还有。
 
 **签名方案实测是 v1 + v2**(`apksigner verify --print-certs -v`):`v1=true`、`v2=true`、**`v3/v3.1/v4=false`**。对 `minSdk 23` 覆盖是完整的(Android 5.x/6.0 走 v1,7.0+ 走 v2),但**缺 v3 就没有签名密钥轮换能力**(key rotation 依赖 v3 lineage)—— 将来若密钥泄露或丢失,只能换 `applicationId` 重发。
 
@@ -699,4 +704,4 @@ ACCEPTANCE PASSED - all steps succeeded
 | 10 | APK 签名**缺 v3**(只有 v1+v2) | 实测 `v3/v3.1/v4=false`。对 `minSdk 23` 覆盖完整,但**没有签名密钥轮换能力**。若将来要启用 v3,在 `android/app/build.gradle` 的 `signingConfigs` 里开 `enableV3Signing true` 并重签 —— 注意已安装用户仍靠同一密钥,换密钥必须换 `applicationId` |
 | 11 | `assets/public/stats.html` 占 **8.0 MB**(约 20%) | 构建统计页被打进了产物(它是上一版里 `mobile_safe_area` 字符串的唯一命中处)。不参与运行(入口不引用它),纯体积浪费。要清就在 `mobile:sync:android` 之后删掉它再 `cap sync`,或查是哪一步生成的 |
 | 12 | release APK 同时带 4 种 ABI(`arm64-v8a/armeabi-v7a/x86/x86_64`) | `aapt2 dump badging` 的 `native-code` 实测。含模拟器 ABI,体积有优化空间。非缺陷,分发给真机用户时可考虑只留前两种 |
-| 13 | ~~`quitOnClose` 改动还没进安装包~~ **已打包** | 重新 `pnpm package` 后的产物是 `BBAEE55F…` / 245,106,189 B(见 3.1),里面同时含 `51d1cf38`(关闭按钮)与「完整提示词」预览。这一条留着是为了记住一件事:**功能在 dev 里验过 ≠ 用户拿到的安装包里有它** —— 交付前对一下 3.1 章的哈希与字节数 |
+| 13 | ~~`quitOnClose` 改动还没进安装包~~ **已打包(两端)** | 重新打包后 Windows 是 `CF17C7A9…` / 245,099,604 B(见 3.1),安卓 release 是 `DB67815F…` / 34,033,491 B(见 3.2)。这一条留着是为了记住一件事:**功能在 dev 里验过 ≠ 用户拿到的安装包里有它** —— 交付前对一下那两章的哈希与字节数 |
