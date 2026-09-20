@@ -132,22 +132,42 @@ const getChatboxHeaders = async () => {
 
 // ========== 各个接口方法 ==========
 
-export async function checkNeedUpdate(version: string, os: string, config: Config, settings: Settings) {
-  type Response = {
-    need_update?: boolean
-  }
-  // const res = await ofetch<Response>(`${RELEASE_ORIGIN}/chatbox_need_update/${version}`, {
-  const res = await ofetch<Response>(`${getAPIOrigin()}/chatbox_need_update/${version}`, {
-    method: 'POST',
-    retry: 3,
-    body: {
-      uuid: config.uuid,
-      os: os,
-      allowReportingAndTracking: settings.allowReportingAndTracking ? 1 : 0,
-    },
-  })
-  return !!res.need_update
+/**
+ * Update checks are off in this build.
+ *
+ * Upstream ran this from `useVersion()` — once on every launch and again every
+ * two hours — as an unconditional `POST` to `api.chatboxai.app`, sending the
+ * install UUID along with it. It was easy to miss while auditing this build for
+ * chatboxai.app traffic because it emits nothing to the log, unlike the main
+ * process update check that `src/main/app-updater.ts` short-circuits.
+ *
+ * Two things depended on the answer, and both are gone with the hosted service:
+ * a "New version available" button in About that opened
+ * `chatboxai.app/redirect_app/check_update/<language>`, and the update dot on the
+ * mobile sidebar. `useVersion()` still calls this and still publishes the result,
+ * so the call sites and their render paths stay intact.
+ *
+ * Restoring it means deleting the early return and re-enabling the request below.
+ */
+export async function checkNeedUpdate(_version: string, _os: string, _config: Config, _settings: Settings) {
+  return false
 }
+
+// Original request body, kept for the restore path described above:
+//
+// type Response = {
+//   need_update?: boolean
+// }
+// const res = await ofetch<Response>(`${getAPIOrigin()}/chatbox_need_update/${version}`, {
+//   method: 'POST',
+//   retry: 3,
+//   body: {
+//     uuid: config.uuid,
+//     os: os,
+//     allowReportingAndTracking: settings.allowReportingAndTracking ? 1 : 0,
+//   },
+// })
+// return !!res.need_update
 
 // export async function getSponsorAd(): Promise<null | SponsorAd> {
 //     type Response = {
@@ -182,26 +202,38 @@ export async function listCopilotTags(lang: string) {
   return res.data
 }
 
+/**
+ * Copilot catalogue browsing is off in this build.
+ *
+ * The "My Copilots" browser lists assistants hosted by chatboxai.app; tapping one
+ * would create a session against the hosted provider this build removes. Upstream
+ * fetched a page of them whenever the browser was opened, with `retry: 3`, so a
+ * failing or blocked host produced a burst of repeated POSTs — the retries are why
+ * this is worth removing at the data layer rather than only hiding the UI.
+ *
+ * `useRemoteCopilotsByCursor` keeps its query and pagination logic, so restoring the
+ * catalogue means deleting the early return.
+ */
 export async function listCopilotsByCursor(
-  lang: string,
-  filters?: {
+  _lang: string,
+  _filters?: {
     limit?: number
     cursor?: string
     tag?: string
     search?: string
   }
 ) {
-  type Response = {
-    data: CopilotDetail[]
-    next_cursor: string | null
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/system_copilots/list`, {
-    method: 'POST',
-    retry: 3,
-    body: { lang, ...filters },
-  })
-  return res
+  return { data: [] as CopilotDetail[], next_cursor: null as string | null }
 }
+
+// Original request, kept for the restore path described above:
+//
+// const res = await ofetch<Response>(`${getAPIOrigin()}/api/system_copilots/list`, {
+//   method: 'POST',
+//   retry: 3,
+//   body: { lang, ...filters },
+// })
+// return res
 
 export async function recordCopilotUsage(params: {
   id: string
@@ -326,18 +358,35 @@ export interface DialogConfig {
   buttons: { label: string; url: string }[]
 }
 
-export async function getDialogConfig(params: { uuid: string; language: string; version: string }) {
-  type Response = {
-    data: null | DialogConfig
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/dialog_config`, {
-    method: 'POST',
-    retry: 3,
-    body: params,
-    headers: await getChatboxHeaders(),
-  })
-  return res['data'] || null
+/**
+ * Remote dialogs are off in this build.
+ *
+ * `RemoteDialogWindow` is mounted from the root route, so upstream called this on
+ * every launch — and then once a day for long-running installs — as a `POST` to
+ * `api.chatboxai.app` carrying the install UUID, language and version. It is a
+ * server-controlled message box: the response supplies markdown plus buttons whose
+ * URLs the app opens. This build ships without the hosted service, so the dialog has
+ * nothing to show and the request is pure phone-home.
+ *
+ * Returning null keeps `RemoteDialogWindow` mounted and its effect running, so
+ * restoring the feature means deleting the early return.
+ */
+export async function getDialogConfig(_params: { uuid: string; language: string; version: string }) {
+  return null as DialogConfig | null
 }
+
+// Original request, kept for the restore path described above:
+//
+// type Response = {
+//   data: null | DialogConfig
+// }
+// const res = await ofetch<Response>(`${getAPIOrigin()}/api/dialog_config`, {
+//   method: 'POST',
+//   retry: 3,
+//   body: params,
+//   headers: await getChatboxHeaders(),
+// })
+// return res['data'] || null
 
 export async function getLicenseDetail(params: { licenseKey: string }) {
   type Response = {
