@@ -40,8 +40,8 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 | 项 | 值 |
 |---|---|
 | 上游基线 | commit `0cf406cb`(release 1.23.3) |
-| 定制提交 | `0cf406cb..HEAD`,**26 个**(见下表) |
-| 相对上游改动量 | **172 个文件,+4580 / −4869 行** |
+| 定制提交 | `0cf406cb..HEAD`,**以实测为准**(见下方命令,本文不写死) |
+| 相对上游改动量 | 同上,以实测为准 |
 | 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由;移动端用 Capacitor 7(同一套 renderer 产物) |
 | 包管理 | pnpm workspace(`.` / `packages/*` / `release/app`) |
 
@@ -50,9 +50,14 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 ```powershell
 $git = 'C:\Program Files\Git\cmd\git.exe'
 $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
-& $git -C $repo rev-list --count 0cf406cb..HEAD      # 26
-& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 172 files changed, 4580 insertions(+), 4869 deletions(-)
+& $git -C $repo rev-list --count 0cf406cb..HEAD      # 提交数
+& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 文件数与增删行数
 ```
+
+> ⚠️ **这两个数字本文故意不写死,不要把它们"补"回表格里。**
+> 这是**自指**:每一次提交这份文档本身,都会让"文档里写的提交数"与"真实提交数"差 1。所以任何写死的值**从写下的那一刻就是错的**。
+> 历史上这里写过 `18`(停在 `107fd0f0` 那一刻),后来一直没人更新,一度与真实值差了 8;**修的时候如果又写死一个新数字,只是重演同一个问题。**
+> 想知道真实值:**跑上面那两条命令**。下面这张按区间统计的表同理,它只用来**看结构**(哪一段在做什么),不用来核对总数。
 
 **两个阶段要分开看**,因为安卓阶段是从上面的分界点才开始的:
 
@@ -63,12 +68,6 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 | 安卓三修 + 文档(安全区/键盘/返回键、产物验收、本次这份文档的拆分) | `c27042c6..HEAD` | 9 | 见下方命令 |
 
 最后两行几乎只动文档,**不改代码逻辑**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在多个阶段各改过一次),**不能直接相加**。
-
-> ⚠️ **上表的「提交数」天生追不上自己**。每次只改这份文档的提交,都会让「第 1 章的提交数」与「真实提交数」差 1 —— 这是自指,不是笔误。所以:
->
-> - **第 1 章那两个数字以实测为准,不要信本文写死的值**
-> - 想知道真实值就**直接跑第 1 章那两条命令**,不要数本文的表格
-> - 这里写的 `26` / `172 文件,+4580 / −4869` 是 **`738758e1`(文档拆分那次提交)那一刻的实测值**;之后每多一条提交就变。历史上这组数字被写错过一次:`18` 曾经停在 `107fd0f0`,后来一直没人更新 —— **教训就是别信写死的值**。
 
 **`3385df89` 是安卓阶段的第一条实质提交**(`fix: route deep links by parsing host and path instead of URL.hostname`),`android/` 工程本身在 `e7604e38` 加入。要单独看安卓改了什么:
 
