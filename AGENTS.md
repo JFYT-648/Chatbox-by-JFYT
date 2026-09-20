@@ -3,6 +3,21 @@
 > 这份文档是给**下一个接手的人或 agent** 看的。请先通读「环境与工具链」和「已知陷阱」两节,再动手。
 > 仓库现在有**两个**定制端:Windows/Electron(第 4 章)与**安卓/Capacitor(第 5 章)**。两端的坑完全不同,别把一端的结论套到另一端。
 
+**先选对分支** —— 三个分支,各有用途:
+
+| 分支 | 指向 | 什么时候用它 |
+|---|---|---|
+| `main` | 全量(Windows + 安卓),也是默认检出的那个 | 正常开发都在这上面。当前工作区就是 `main` |
+| `android` | 与 `main` 同时刻的全量快照 | 要一个只跟安卓有关的稳定参照点时 |
+| `windows` | **不含 `android/` 目录**,只剩 Electron 端(见第 8 章) | 只做 Windows 端时用它,克隆/打包都更轻 |
+
+```powershell
+$git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+& $git -C $repo branch -vv        # 看三个分支各指向哪
+```
+
+> ⚠️ `windows` 分支上**没有** `android/` 目录,所以在那上面跑 `pnpm mobile:sync:android` 会失败 —— 这是预期行为,不是坏了。切回去用 `git checkout main`。
+
 ---
 
 ## 1. 这是什么
@@ -228,7 +243,7 @@ Set-Location $repo
 | `android/app/build.gradle` | `applicationId` / `namespace` / `versionCode 1023003` + 条件式 release 签名(见 5.3) |
 | `android/app/src/main/res/values/strings.xml` | `app_name` = `Chatbox by JFYT` |
 | `android/variables.gradle` | compileSdk/targetSdk 35、minSdk 23 |
-| `android/.gitignore` | 放开 `*.jks` / `*.keystore` / `keystore.properties`(见 5.3) |
+| `android/.gitignore` | 密钥文件规则(**默认拒绝 + 白名单**,见 5.3) |
 
 ### 5.2 打包身份
 
@@ -240,7 +255,7 @@ Set-Location $repo
 | `androidScheme` | **`'https'`,显式写死在 `capacitor.config.ts`** | 它决定 WebView 的 origin,origin 决定 localStorage/IndexedDB 归属。Capacitor 5→6 变过一次默认值并导致历史数据丢失,上游正是因此在配置里手写。本项目是全新身份、未在任何 origin 下发布过,所以取 Capacitor 7 默认的 `https`(而非上游的 `http`),保留安全上下文 |
 | `cleartext` | `true` | 模型设置里要能填局域网地址(如 `http://192.168.1.x:11434` 的 Ollama);Android 9+ 默认禁明文 |
 | 深链 scheme | `jfyt-chatbox` | 定义在 `src/shared/deep-link.ts` 的 `DEEP_LINK_SCHEME`,在 `AndroidManifest.xml` 里注册 `VIEW` + `DEFAULT` + `BROWSABLE` |
-| release 签名 | `android/keystore.properties` → `D:\work2\keystore\jfyt-chatbox-release.jks`(alias `jfyt-chatbox`,RSA 4096) | 两个文件都在 gitignore 内,**不在仓库里**。凭据副本:`D:\work2\keystore\KEYSTORE-CREDENTIALS.txt` |
+| release 签名 | `android/keystore.properties` → `android/keys/jfyt-chatbox-release.jks`(alias `jfyt-chatbox`,RSA 4096) | 密钥**在仓库目录内**但**不在版本库里**(`android/keys/.gitignore` 默认拒绝)。第二份独立副本:`D:\work2\keystore\`(见 5.3) |
 
 **改协议名必须改两处,而且第二处不会自己报错**:`src/shared/deep-link.ts` 与 `android/app/src/main/AndroidManifest.xml`。Windows 侧有 `verify-identity.cjs` 交叉校验 `installer.nsh`,**安卓侧没有等价的守护** —— 漏改的表现是「应用被正确拉起,但路由被静默跳过」。`.tools/tooling/verify-android-identity.cjs` 里的深链检查能抓到这个(它要求 `VIEW`+`DEFAULT`+`BROWSABLE` 齐备,已做变异测试验证「有牙」),所以**改完就手动跑它**。
 
@@ -256,22 +271,32 @@ OK  deep-link scheme agrees with src/shared/deep-link.ts   jfyt-chatbox
 
 ### 5.3 release 签名(提交 `c27042c6`,2026-09-20)
 
-`android/app/build.gradle` 会**条件式**读取 `android/keystore.properties`(`hasReleaseKeystore`):文件不存在时完全跳过签名配置,所以没有密钥的检出**仍能产出 unsigned release 而不报错**,构建可复现。同一提交里 `android/.gitignore` 放开了 Capacitor 模板中注释掉的 `*.jks` / `*.keystore`,并新增 `keystore.properties`。
+`android/app/build.gradle` 会**条件式**读取 `android/keystore.properties`(`hasReleaseKeystore`):文件不存在时完全跳过签名配置,所以没有密钥的检出**仍能产出 unsigned release 而不报错**,构建可复现。
 
 | 项 | 值 |
 |---|---|
-| keystore | `D:\work2\keystore\jfyt-chatbox-release.jks`(**在仓库外**) |
-| 凭据副本 | `D:\work2\keystore\KEYSTORE-CREDENTIALS.txt` + 仓库内被 ignore 的 `android/keystore.properties` |
+| keystore | `android/keys/jfyt-chatbox-release.jks`(**在仓库目录内,但不在版本库里**) |
+| 凭据 | `android/keys/KEYSTORE-CREDENTIALS.txt`(store / key 两套密码) |
+| 第二份独立副本 | `D:\work2\keystore\`(同一密钥,已实测字节一致) |
+| 为什么能放在仓库里 | 该目录的 `.gitignore` 是**默认拒绝**(`*` + 只放行 `.gitignore` / `README.md`),所以里面新增任何文件都不会被提交 |
 | alias | `jfyt-chatbox`,RSA 4096,有效期 10000 天 |
 | DN | `CN=Chatbox by JFYT, OU=Android, O=JFYT, L=Unknown, ST=Unknown, C=CN` |
+| keystore 文件 SHA256 | `99FF726FFAA14D4EC834960E91E0F6D62AB89E2C183452BABD2D02FFF1CCAA54` |
 
-**`keystore.properties` 与 `*.jks` 都不在版本库里,也绝不要提交。** 值得单独说清为什么:release key 是这个 `applicationId` 的**永久身份** —— 丢了它,已安装的用户永远收不到更新(Android 拒绝用不同密钥签名的覆盖安装);泄露了它,任何人都能签出可覆盖安装的假更新。所以 `.jks` 与密码必须一起备份到安全的地方。
+> ⚠️ **别把名字写进 `.gitignore` 来当防线。** 原先 `android/.gitignore` 只有 `*.jks` / `*.keystore` —— 它挡住了密钥,却**没挡 `KEYSTORE-CREDENTIALS.txt`**,而那个文件是明文密码。`git add android` 会连密码一起提交。现在两层都堵上了:目录级默认拒绝 + 文件名规则(含 `*password*.txt`)。凡是保护密钥,一律用"默认拒绝 + 白名单",而不是枚举要防的名字。
 
-验证签名是否真的生效(**不要只看 `apksigner verify` 的退出码**,直接看证书指纹):
+**`keystore.properties` 与 `*.jks` 都不在版本库里,也绝不要提交。** 值得单独说清为什么:release key 是这个 `applicationId` 的**永久身份** —— 丢了它,已安装的用户永远收不到更新(Android 拒绝用不同密钥签名的覆盖安装);泄露了它,任何人都能签出可覆盖安装的假更新。所以 `.jks` 与密码必须一起备份到**至少两个互相独立的地方**。
+
+**改密钥路径后必须实测重签**,不能只看构建成功 —— `storeFile` 路径写错时 Gradle 会静默产出一个**未签名**的 release 包:
 
 ```powershell
-& 'D:\work2\jdk-21.0.2\bin\keytool.exe' -printcert -jarfile <apk> | Select-String 'SHA256'
+# 1) 重建,2) 确认证书指纹没变,3) 与上一版交付包比字节
+.\gradlew.bat assembleRelease --no-daemon --offline
+& 'D:\work2\jdk-21.0.2\bin\keytool.exe' -printcert -jarfile app\build\outputs\apk\release\app-release.apk |
+  Select-String 'SHA256'
 ```
+
+2026-09-20 把 `storeFile` 从 `D:/work2/...` 改到 `../keys/...` 后实测:`BUILD SUCCESSFUL`,产物与改路径前**逐字节相同**(`D1CE354E…`),证书仍是 `F1:22:CC:56:…` —— 三个证据齐了才敢说"换路径没换密钥"。
 
 实测指纹(2026-09-20):release 包 `F1:22:CC:56:E9:35:7E:F2:C3:4D:1C:20:09:1A:29:00:90:0C:C4:97:EE:B0:AD:DD:2C:92:4A:F2:A1:89:57:4A`;debug 包 `4D:E7:24:13:61:08:87:83:6B:32:31:E0:E1:1F:0D:47:72:58:B4:6F:2B:BA:1E:38:16:DD:68:AE:68:CD:C1:F8`(两者不同 = release 用的确实是自己的密钥,不是 debug key)。
 
@@ -636,7 +661,8 @@ $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
 3. **删除非本次工作的文件前必须先征求用户同意**(用户担心存储空间)
 4. 调试请用 dev 或打包版自己的 userData 目录,不要碰正式版
 5. 用户使用中文,交流与文档用中文
-6. 仓库外有两处重要资产不要误删:`D:\work2\keystore\`(安卓发布密钥 + 凭据)与 `D:\work2`(Android SDK / JDK 21 / Gradle 缓存)
+6. **仓库外有三处重要资产不要误删**:`D:\work2\keystore\`(安卓发布密钥的**第二份**副本 + 凭据;权威副本在仓库内 `android/keys/`)、`D:\work2`(Android SDK / JDK 21 / Gradle 缓存)、`D:\work2\delivery\`(交付副本)。密钥的两份都要留 —— 理由见 5.3
+7. **密钥就放在 `android/keys/` 里**,由该目录的默认拒绝 `.gitignore` 保护。提交前仍然要 `git status --porcelain` 目视确认一次(见第 10 章待办 #2)
 
 ---
 
@@ -644,13 +670,14 @@ $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
 
 ### 9.1 Windows 安装包
 
-`artifacts/`(已 gitignore,不会进版本库):
+**产物集中在 `artifacts/`**(该目录被 `.git/info/exclude` 排除,**不进版本库**;`release/build/` 每次打包会被清空,这个目录不会):
 
 | 文件 | 说明 |
 |---|---|
-| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,233.7 MB |
+| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,245,077,866 B(233.7 MB) |
 | `...Setup.exe.blockmap` | 增量更新用 |
 | `alpha.yml` | electron-builder 更新元数据 |
+| `README.md` | 该目录的说明 |
 
 SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 
@@ -658,23 +685,24 @@ SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 
 ### 9.2 安卓 APK
 
-产物在 `android/app/build/outputs/apk/` 下(被 `android/.gitignore` 排除,**不进版本库**;`release/build/` 每次打包会被清空,这两个目录不会):
+**产物集中在 `artifacts/`**(该目录被 `.git/info/exclude` 排除,**不进版本库**)。构建中间产物在 `android/app/build/outputs/apk/` 下,也被 `android/.gitignore` 排除;`release/build/` 每次打包会被清空,这两个目录不会:
 
-| | debug | release |
-|---|---|---|
-| 路径 | `android/app/build/outputs/apk/debug/app-debug.apk` | `android/app/build/outputs/apk/release/app-release.apk` |
-| 字节 | **52,644,062**(50.21 MB) | **34,024,502**(32.45 MB) |
-| 构建时间 | 2026-09-20 12:47:03 | 2026-09-20 13:27:03 |
-| **SHA256** | `9C1BBF170198C71EBB3180F83C33B6976821A0DFEF8236A49CD942A3F186690A` | `D1CE354E52D77420FF509E73A9493BA12E48F2CFD59E1CE5C2E240977DBCDCDF` |
-| 签名 | debug key(`4D:E7:24:13:…`) | **已用 release key 签名**(`F1:22:CC:56:…`,见 5.3) |
+| 种类 | 位置 | 字节 | SHA256 |
+|---|---|---|---|
+| **release(已签名,发这个)** | `artifacts/Chatbox_by_JFYT-1.23.3-android-release-signed.apk` | **34,024,502**(32.45 MB) | `D1CE354E52D77420FF509E73A9493BA12E48F2CFD59E1CE5C2E240977DBCDCDF` |
+| debug(排查用) | `artifacts/Chatbox_by_JFYT-1.23.3-android-debug.apk` | **52,644,062**(50.21 MB) | `9C1BBF170198C71EBB3180F83C33B6976821A0DFEF8236A49CD942A3F186690A` |
+| 构建中间产物 | `android/app/build/outputs/apk/{release/app-release.apk, debug/app-debug.apk}` | 同上 | 同上 |
+| 交付副本 | `D:\work2\delivery\Chatbox_by_JFYT-1.23.3-{release-signed,debug}.apk` | 同上 | 同上 |
+
+签名:release 用本仓库自己的密钥(`F1:22:CC:56:…`,见 5.3);debug 用 debug key(`4D:E7:24:13:…`)。两者不同 = release 没被 debug key 顶替。
 
 **`app-release-unsigned.apk` 已经不存在了** —— 配置签名后 `assembleRelease` 直接产出 `app-release.apk`。历史上那份 unsigned 包是 46,799,448 B,`EBADD010…`,只作历史记录保留在这份文档里,磁盘上已没有。release 体积从 44.63 MB 降到 32.45 MB 的主因就是 sourcemap 清理真的生效了(见 6.17)。
 
-复核命令:
+复核命令(重算 `artifacts/` 里两个 APK 的哈希):
 
 ```powershell
-Get-ChildItem "$repo\android\app\build\outputs\apk" -Recurse -Filter *.apk |
-  ForEach-Object { "{0}`n  {1} B  {2}" -f $_.FullName, $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+Get-ChildItem "$repo\artifacts" -Filter *android*.apk |
+  ForEach-Object { "{0}`n  {1} B  {2}" -f $_.Name, $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
 ```
 
 两个包的 `aapt2 dump badging` 一致:`package: name='jfyt.chatbox.app' versionCode='1023003' versionName='1.23.3'`、`application-label:'Chatbox by JFYT'`、`minSdkVersion:'23'`、`targetSdkVersion:'35'`。
