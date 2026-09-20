@@ -64,7 +64,9 @@ describe('settings migrations', () => {
       },
     })
     expect(migrated.skills.translationEnabled).toBe(true)
-    expect(migrated.extension.documentParser).toEqual({ type: 'chatbox-ai' })
+    // A legacy "Text Only" snapshot on a non-desktop host lands on the local
+    // parser: this build ships without the hosted `chatbox-ai` parser.
+    expect(migrated.extension.documentParser).toEqual({ type: 'local' })
   })
 
   test('uses the desktop parser default when an older snapshot has no parser', () => {
@@ -162,7 +164,9 @@ describe('settings migrations', () => {
       },
       extension: {
         ...defaults.extension,
-        documentParser: version <= 4 ? { type: 'chatbox-ai' } : { type: 'none' },
+        // A legacy "Text Only" (`none`) snapshot is migrated to the local parser
+        // for versions that predate the parser field; versions >= 5 keep it.
+        documentParser: version <= 4 ? { type: 'local' } : { type: 'none' },
       },
     }
 

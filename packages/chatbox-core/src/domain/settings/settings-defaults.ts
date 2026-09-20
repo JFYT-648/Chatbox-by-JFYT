@@ -8,8 +8,22 @@ export interface SettingsHostDefaults {
   isDesktopLike: boolean
 }
 
-export function getDefaultDocumentParser(host: SettingsHostDefaults): DocumentParserConfig {
-  return host.isDesktopLike ? { type: 'local' } : { type: 'chatbox-ai' }
+/**
+ * Every platform parses documents locally in this build.
+ *
+ * Upstream defaulted non-desktop hosts to `chatbox-ai`, the hosted cloud parser.
+ * That default cannot work here: the provider is disabled outright
+ * (`src/shared/providers/disabled-providers.ts`), and selecting it only ever
+ * produced an error demanding a Chatbox AI license key. Deriving the default
+ * from `isDesktopLike` therefore only decided between "works" and "fails", so
+ * the host flag no longer influences it.
+ *
+ * The parameter stays in the signature because callers pass the same
+ * `SettingsHostDefaults` object to `migrateSettings`, which still keys the
+ * legacy `none` -> parser migration off the platform.
+ */
+export function getDefaultDocumentParser(_host: SettingsHostDefaults): DocumentParserConfig {
+  return { type: 'local' }
 }
 
 /**

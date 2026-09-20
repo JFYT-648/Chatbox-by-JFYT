@@ -61,8 +61,13 @@ export function migrateSettings(persisted: unknown, version: number, host: Setti
 
   if (shouldRunMigration(4)) {
     const extension = settings.extension as { documentParser?: { type?: string } } | undefined
+    // Legacy "Text Only" (`none`) snapshots predate the local parser on
+    // non-desktop hosts. Upstream sent them to `chatbox-ai`, the hosted parser
+    // this build removes; send them to the local parser instead. `isDesktopLike`
+    // stays in the condition so the branch remains platform-scoped, matching the
+    // migration's documented intent.
     if (!host.isDesktopLike && extension?.documentParser?.type === 'none') {
-      extension.documentParser.type = 'chatbox-ai'
+      extension.documentParser.type = 'local'
     }
   }
 
