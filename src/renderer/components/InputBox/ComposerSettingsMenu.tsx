@@ -1,6 +1,6 @@
 import { Menu, UnstyledButton } from '@mantine/core'
 import { TestId } from '@shared/automation/testids'
-import { IconAdjustmentsHorizontal, IconPlus, IconSettings } from '@tabler/icons-react'
+import { IconAdjustmentsHorizontal, IconFileText, IconPlus, IconSettings } from '@tabler/icons-react'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '../common/ScalableIcon'
@@ -10,6 +10,9 @@ type ComposerSettingsMenuProps = {
   toolbarIconSize: number
   onStartNewThread?: () => void
   onClickSessionSettings?: () => void
+  /** 打开"完整提示词"预览。没有可预览的记录时按钮会置灰。 */
+  onViewFullPrompt?: () => void
+  canViewFullPrompt?: boolean
 }
 
 export const ComposerSettingsMenu: FC<ComposerSettingsMenuProps> = ({
@@ -17,6 +20,8 @@ export const ComposerSettingsMenu: FC<ComposerSettingsMenuProps> = ({
   toolbarIconSize,
   onStartNewThread,
   onClickSessionSettings,
+  onViewFullPrompt,
+  canViewFullPrompt = false,
 }) => {
   const { t } = useTranslation()
 
@@ -58,6 +63,14 @@ export const ComposerSettingsMenu: FC<ComposerSettingsMenuProps> = ({
           onClick={onClickSessionSettings}
         >
           {t('Conversation Settings')}
+        </Menu.Item>
+        <Menu.Item
+          data-testid={TestId.chat.viewFullPrompt}
+          leftSection={<ScalableIcon icon={IconFileText} size={16} />}
+          onClick={onViewFullPrompt}
+          disabled={!onViewFullPrompt || !canViewFullPrompt}
+        >
+          {t('View full prompt')}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

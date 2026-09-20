@@ -82,9 +82,15 @@ function isTimestamped(value: number | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
+/**
+ * 时间提醒消息的 id 前缀。导出它是为了让「预览完整提示词」能凭 id 认出这些注入消息,
+ * 而不是在别处再硬编码一遍这个字符串。
+ */
+export const TIME_REMINDER_MESSAGE_ID_PREFIX = 'time-gap-reminder-'
+
 function timeReminderMessage(timestamp: number): Message {
   return {
-    id: `time-gap-reminder-${timestamp}`,
+    id: `${TIME_REMINDER_MESSAGE_ID_PREFIX}${timestamp}`,
     role: 'user',
     timestamp,
     contentParts: [{ type: 'text', text: wrapInSystemReminder(buildCurrentTimeReminderText(timestamp)) }],

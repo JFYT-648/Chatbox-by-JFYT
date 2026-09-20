@@ -27,6 +27,7 @@ import { settingsService } from '@/settings-runtime'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { getCopilotMemorySelection, getPausedCallMemoryScope } from '@/stores/copilotStore'
 import { markFirstSuccessfulChatCompleted } from '@/stores/firstSuccessfulChat'
+import { recordPromptPreviewSnapshot } from '@/stores/promptPreviewStore'
 import { prepareAgentGenerationHarness, refreshSessionAttachmentStatuses } from '@/stores/session/agent-harness'
 import {
   getSessionAgentModeEntry,
@@ -250,6 +251,16 @@ const dependencies: GenerationServiceDependencies<ModelDependencies> = {
           },
         },
         isPro: settingActions.isPro,
+      })
+      // 「预览完整提示词」读的就是这一份:它是**即将发出去**的字节,不是事后重算的近似值。
+      // `prepared.systemPromptSegments` 由组装过程本身产出,所以预览与真实请求同源。
+      recordPromptPreviewSnapshot(request.session.id, {
+        segments: prepared.systemPromptSegments,
+        timeReminderSegments: prepared.timeReminderSegments,
+        modelId: request.model.modelId,
+        agentMode: prepared.debug.effectiveAgentMode,
+        toolNames: prepared.debug.toolNames,
+        recordedAt: Date.now(),
       })
       return {
         promptMessages: prepared.promptMsgs,

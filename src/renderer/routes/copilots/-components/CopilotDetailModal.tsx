@@ -1,7 +1,8 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { Avatar, Button, CloseButton, Flex, ScrollArea, Stack, Text } from '@mantine/core'
+import { TestId } from '@shared/automation/testids'
 import type { CopilotDetail, ImageSource } from '@shared/types'
-import { IconEdit, IconMessageCircle2Filled } from '@tabler/icons-react'
+import { IconEdit, IconFileText, IconMessageCircle2Filled } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +10,7 @@ import { Gallery, Item as GalleryItem } from 'react-photoswipe-gallery'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
+import { showCopilotPromptPreview } from '@/components/prompt-preview/showCopilotPromptPreview'
 import { useFetchBlob } from '@/hooks/useBlob'
 import { useMyCopilots } from '@/hooks/useCopilots'
 
@@ -195,9 +197,20 @@ export function CopilotDetailModal({ opened, onClose, type, copilot, onUse }: Co
           {/* Prompt Content */}
           {prompt && (
             <Stack gap="xxs" my="xs">
-              <Text size="sm" c="chatbox-secondary">
-                {t('Prompt Content')}
-              </Text>
+              <Flex align="center" justify="space-between" gap="xs">
+                <Text size="sm" c="chatbox-secondary">
+                  {t('Prompt Content')}
+                </Text>
+                <Button
+                  size="compact-sm"
+                  variant="transparent"
+                  data-testid={TestId.chat.previewFullPrompt}
+                  leftSection={<ScalableIcon size={14} icon={IconFileText} />}
+                  onClick={() => void showCopilotPromptPreview(copilot)}
+                >
+                  {t('Preview full prompt')}
+                </Button>
+              </Flex>
               <ScrollArea.Autosize mah="40vh" className="rounded-lg border border-solid border-chatbox-border-primary ">
                 <Text size="sm" c="chatbox-primary" p="xs" className="whitespace-pre-wrap">
                   {prompt}

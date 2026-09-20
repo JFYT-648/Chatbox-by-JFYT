@@ -1,4 +1,5 @@
 import type { PlatformType } from '../platform'
+import { joinPromptSegments, type PromptSegment } from '../prompt-segments'
 import {
   COPILOT_PROMPT_MAX_CHARS,
   MEMORY_PROMPT_MAX_CHARS,
@@ -82,19 +83,41 @@ export function boundCopilotPersona(text: string | undefined): string | undefine
   return truncateWithMarker(overlay, COPILOT_PROMPT_MAX_CHARS, 'Copilot')
 }
 
-export function buildSoulSection(soulRaw: string, copilotPersona?: string): string {
+/**
+ * Soul 段的分段版。搭档提示词作为 overlay 单独成段 —— 预览要能指出"这一段来自搭档",
+ * 而不是把它埋在 Soul 正文里。
+ *
+ * `joinPromptSegments(buildSoulSegments(...))` 必须与原先那个模板字符串**逐字节相同**;
+ * 有单测锁住(见 prompt-segments.test.ts)。
+ */
+export function buildSoulSegments(soulRaw: string, copilotPersona?: string): PromptSegment[] {
   const soul = extractSoulContent(soulRaw)
   const soulBody = soul ? truncateWithMarker(soul, SOUL_MAX_CHARS, 'Soul') : DEFAULT_SOUL_PERSONA
   const overlay = boundCopilotPersona(copilotPersona)
-  const body = overlay ? `${soulBody}\n\n${COPILOT_OVERLAY_GUIDANCE}\n\n${overlay}` : soulBody
-  return `
+  const segments: PromptSegment[] = [
+    {
+      kind: 'soul',
+      text: `
 ## Soul
 Your persona, tone, and boundaries. The user can edit this in Settings; when asked to update it, use the file tools (read_file / write_file / edit_file) on the virtual path ${SOUL_VIRTUAL_PATH}. Changes take effect in future sessions.
 
 <soul>
-${body}
-</soul>
-`
+${soulBody}`,
+    },
+  ]
+  if (overlay) {
+    segments.push({
+      kind: 'copilot-prompt',
+      text: `\n\n${COPILOT_OVERLAY_GUIDANCE}\n\n${overlay}`,
+      note: 'Injected as a Soul overlay in agent mode',
+    })
+  }
+  segments.push({ kind: 'soul', text: '\n</soul>\n' })
+  return segments
+}
+
+export function buildSoulSection(soulRaw: string, copilotPersona?: string): string {
+  return joinPromptSegments(buildSoulSegments(soulRaw, copilotPersona))
 }
 
 export interface MemoriesSectionOptions {
@@ -145,7 +168,16 @@ export interface AgentPersonaPromptOptions extends AgentIdentityOptions {
 }
 
 /** Identity + Soul + Memories — the stable head of the agent-mode system prompt. */
+export function buildAgentPersonaSegments(options: AgentPersonaPromptOptions): PromptSegment[] {
+  const soulSegments = buildSoulSegments(options.soul, options.copilotPersona)
+  return [
+    { kind: 'agent-identity', text: buildAgentIdentityPrompt(options) },
+    // 身份句与 `## Soul` 之间那个换行,算作 Soul 段的前导空白。
+    ...soulSegments.map((segment, index) => (index === 0 ? { ...segment, text: `\n${segment.text}` } : segment)),
+    { kind: 'memories', text: buildMemoriesSection(options.memories) },
+  ]
+}
+
 export function buildAgentPersonaPrompt(options: AgentPersonaPromptOptions): string {
-  return `${buildAgentIdentityPrompt(options)}
-${buildSoulSection(options.soul, options.copilotPersona)}${buildMemoriesSection(options.memories)}`
+  return joinPromptSegments(buildAgentPersonaSegments(options))
 }

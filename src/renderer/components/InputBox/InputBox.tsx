@@ -24,6 +24,7 @@ import {
   IconChevronRight,
   IconCirclePlus,
   IconFilePencil,
+  IconFileText,
   IconFolder,
   IconPhoto,
   IconPlayerStopFilled,
@@ -53,6 +54,7 @@ import { useStore } from 'zustand'
 import { JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { rendererApplication } from '@/app/renderer-application'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { showSessionPromptPreview } from '@/components/prompt-preview/showSessionPromptPreview'
 import { AppTooltip as Tooltip } from '@/components/ui/tooltip'
 import useInputBoxHistory from '@/hooks/useInputBoxHistory'
 import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
@@ -80,6 +82,7 @@ import { seedExactDraftTokens } from '@/packages/token-estimation'
 import platform from '@/platform'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import * as atoms from '@/stores/atoms'
+import { usePromptPreviewStore } from '@/stores/promptPreviewStore'
 import { resolveWebBrowsingMode } from '@/stores/session'
 import { useSessionAgentMode } from '@/stores/session/agent-mode'
 import { useSessionSettings } from '@/stores/session/session-settings'
@@ -221,6 +224,9 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     const navigate = useNavigate()
     const isSmallScreen = useIsSmallScreen()
     const toolbarIconSize = isSmallScreen ? 22 : 18
+    // 「完整提示词」预览读的是最近一次真实生成时记下的那一份(见 promptPreviewStore),
+    // 所以这条消息之前它没有内容 —— 按钮据此置灰,而不是点开一个空弹窗。
+    const hasFullPromptPreview = usePromptPreviewStore((state) => Boolean(sessionId && state.bySessionId[sessionId]))
     const { height: viewportHeight } = useViewportSize()
     const pasteLongTextAsAFile = useSettingsStore((state) => state.pasteLongTextAsAFile)
     const shortcuts = useSettingsStore((state) => state.shortcuts)
@@ -1993,12 +1999,40 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   </Tooltip>
                 )}
 
+                {!isSmallScreen && (
+                  <Tooltip
+                    label={
+                      hasFullPromptPreview
+                        ? t('View full prompt')
+                        : t('Send one message first, then this shows the prompt that was actually sent')
+                    }
+                    position="top"
+                    withArrow
+                  >
+                    <UnstyledButton
+                      data-testid={TestId.chat.viewFullPrompt}
+                      aria-label={t('View full prompt') || undefined}
+                      onClick={() => showSessionPromptPreview(sessionId)}
+                      disabled={!hasFullPromptPreview}
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
+                    >
+                      <IconFileText
+                        size={toolbarIconSize}
+                        strokeWidth={1.8}
+                        className="text-[var(--chatbox-tint-secondary)]"
+                      />
+                    </UnstyledButton>
+                  </Tooltip>
+                )}
+
                 {isSmallScreen && (
                   <ComposerSettingsMenu
                     canCreateThread={canCreateThread}
                     toolbarIconSize={toolbarIconSize}
                     onStartNewThread={startNewThread}
                     onClickSessionSettings={onClickSessionSettings}
+                    onViewFullPrompt={() => showSessionPromptPreview(sessionId)}
+                    canViewFullPrompt={hasFullPromptPreview}
                   />
                 )}
               </Flex>

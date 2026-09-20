@@ -1,8 +1,9 @@
-import { buildAgentPersonaPrompt, buildMemoriesSection } from '@shared/agent-persona/prompt'
+import { buildAgentPersonaPrompt, buildAgentPersonaSegments, buildMemoriesSection } from '@shared/agent-persona/prompt'
 import { buildContext, flattenToolCallPartsToText, selectContextMessages } from '@shared/context'
 import type { AttachmentResolver } from '@shared/context/types'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import type { ChatStreamOptions, ModelInterface } from '@shared/models/types'
+import { joinPromptSegments, type PromptSegment } from '@shared/prompt-segments'
 import { toSandboxSeedAttachment } from '@shared/sandbox/attachment-path'
 import type { SandboxProvider } from '@shared/sandbox-provider'
 import { supportsToolResultImages } from '@shared/tools/view-image'
@@ -21,7 +22,7 @@ import type {
 } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
 import { combineMemoryStateTokens } from '@shared/types/agent-persona'
-import { sequenceMessages } from '@shared/utils/message'
+import { getMessageText, sequenceMessages } from '@shared/utils/message'
 import {
   resolveReasoningReplayPolicy,
   shouldDisableClaudeThinkingForUnsignedResume,
@@ -30,6 +31,7 @@ import {
   formatTimestampWithZone,
   insertTimeGapReminders,
   SYSTEM_REMINDER_PROMPT_INSTRUCTION,
+  TIME_REMINDER_MESSAGE_ID_PREFIX,
 } from '@shared/utils/system-reminder'
 import type { ToolSet } from 'ai'
 import { t } from 'i18next'
@@ -40,9 +42,10 @@ import {
 } from '@/packages/chatbox-cli/background-task-result'
 import { assessContextPressure, getConfiguredContextWindow } from '@/packages/context-management/context-pressure'
 import {
-  buildModelSystemPrompt,
+  buildModelSystemPromptSegments,
   convertToModelMessages,
   injectModelSystemPrompt,
+  withSessionSystemMessageSegments,
 } from '@/packages/model-calls/message-utils'
 import { getOS } from '@/packages/navigator'
 import platform from '@/platform'
@@ -107,6 +110,19 @@ export interface PreparedAgentGenerationHarness {
   infoParts: MessageContentParts
   fallbackToolCallPart: MessageContentParts[number] | undefined
   systemPrompt: string | undefined
+  /**
+   * 预览用:system 内容按**来源**拆开的分段。
+   *
+   * 不变量:`joinPromptSegments(systemPromptSegments)` 就是真正发出去的 system 字节
+   * —— agent 模式下等于 `systemPrompt`;chat 模式下等于注入后那条 system 消息的
+   * 完整文本(即"搭档提示词 + 指令 + 元数据")。段是拼接过程的产物,不是事后切的。
+   */
+  systemPromptSegments: PromptSegment[]
+  /**
+   * 预览用:挂在用户消息尾部的 `<system-reminder>` 时间提醒。
+   * **不参与上面那个恒等式** —— 它们不在 system 内容里。
+   */
+  timeReminderSegments: PromptSegment[]
   sandboxProvider: SandboxProvider | null
   debug: {
     effectiveAgentMode: 'on' | 'off'
@@ -421,22 +437,34 @@ export async function prepareAgentGenerationHarness(
 
   let injectedMessages: Message[]
   let systemPrompt: string
+  /**
+   * 预览用:system 内容的分段。不变量 ——
+   *   agent 模式:`joinPromptSegments(...) === systemPrompt`
+   *   chat  模式:`joinPromptSegments(...)` === 注入后那条 system 消息的文本(含搭档提示词)
+   * 两处都靠"先构造段、再 join 出真正要用的字符串"来保证,不是事后再切一遍。
+   */
+  let systemPromptSegments: PromptSegment[]
   if (effectiveAgentMode === 'on' && promptContextSnapshot) {
     // Agent mode assembles its own system prompt, ordered by stability for prefix
     // caching: fixed identity → frozen Soul/memories → tool instructions → runtime
     // metadata. The timestamp is the snapshot's capture time (not now) so the
     // system prompt never drifts mid-session.
-    const personaPrompt = buildAgentPersonaPrompt({
-      soul: promptContextSnapshot.soul,
-      copilotPersona: promptContextSnapshot.copilotPersona,
-      memories: memoryEnabled ? promptContextSnapshot.memories : [],
-      platformType: platform.type,
-      os: getOS(),
-    })
     const runtimeMetadata = injectDefaultMetadata
       ? `\n## Runtime\nCurrent model: ${model.modelId}\nSession context captured: ${formatTimestampWithZone(promptContextSnapshot.capturedAt, promptContextSnapshot.capturedUtcOffsetMinutes)}\n${SYSTEM_REMINDER_PROMPT_INSTRUCTION}`
       : ''
-    const systemText = `${personaPrompt}\n${instructions}${runtimeMetadata}`
+    systemPromptSegments = [
+      ...buildAgentPersonaSegments({
+        soul: promptContextSnapshot.soul,
+        copilotPersona: promptContextSnapshot.copilotPersona,
+        memories: memoryEnabled ? promptContextSnapshot.memories : [],
+        platformType: platform.type,
+        os: getOS(),
+      }),
+      // 身份/Soul/记忆 与工具指令之间那个换行,算指令段的前导空白。
+      { kind: 'tool-instructions', text: `\n${instructions}` },
+      ...(runtimeMetadata ? [{ kind: 'runtime-metadata' as const, text: runtimeMetadata }] : []),
+    ]
+    const systemText = joinPromptSegments(systemPromptSegments)
     systemPrompt = systemText
     injectedMessages = [
       {
@@ -453,13 +481,18 @@ export async function prepareAgentGenerationHarness(
     // volatile model/date metadata sits last with a date frozen at the
     // conversation start (snapshot capture when one exists, otherwise the
     // first surface message) — a day rollover must not rewrite the prefix.
-    systemPrompt = buildModelSystemPrompt(model.modelId, instructions, {
+    //
+    // Segments first, then join: the timestamp is read exactly once, so the
+    // previewed segments and the bytes actually sent cannot disagree.
+    systemPromptSegments = buildModelSystemPromptSegments(model.modelId, instructions, {
       conversationStartedAt,
       // Frozen with the snapshot so a device timezone change never rewrites the
       // prefix; snapshot-less sessions derive it from the anchor instant.
       conversationStartUtcOffsetMinutes: promptContextSnapshot?.capturedUtcOffsetMinutes,
       includeDefaultMetadata: injectDefaultMetadata,
     })
+    systemPrompt = joinPromptSegments(systemPromptSegments)
+    systemPromptSegments = withSessionSystemMessageSegments(promptMsgs, systemPromptSegments, systemPrompt)
     // Always target the system slot: models without system-message support get
     // the whole message coerced to `user` below, and `sequenceMessages` merges
     // it with the first user turn — instructions still precede the request.
@@ -479,8 +512,21 @@ export async function prepareAgentGenerationHarness(
   // provider-safe shapes).
   // Skipped entirely when default metadata is off: these carry the current date
   // and time, which is exactly what the switch promises not to inject.
+  //
+  // 顺手把它们收成预览段:它们**不在 system 内容里**,而是被合并进对应那轮用户消息
+  // 的尾部,预览必须分开放,否则用户会以为时间也在 system prompt 里。
+  const timeReminderSegments: PromptSegment[] = []
   if (injectDefaultMetadata) {
     injectedMessages = insertTimeGapReminders(injectedMessages, { anchorTimestamp: conversationStartedAt })
+    for (const message of injectedMessages) {
+      if (!message.id.startsWith(TIME_REMINDER_MESSAGE_ID_PREFIX)) continue
+      timeReminderSegments.push({
+        kind: 'time-reminder',
+        placement: 'user-tail',
+        text: getMessageText(message),
+        note: 'Merged into the tail of that user turn, not into the system content',
+      })
+    }
   }
 
   if (!model.isSupportSystemMessage()) {
@@ -575,6 +621,8 @@ export async function prepareAgentGenerationHarness(
     infoParts,
     fallbackToolCallPart,
     systemPrompt,
+    systemPromptSegments,
+    timeReminderSegments,
     sandboxProvider,
     debug: {
       effectiveAgentMode,

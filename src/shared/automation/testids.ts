@@ -41,6 +41,8 @@ export const TestId = {
     newThread: 'new-thread-button',
     rollbackThread: 'rollback-thread-button',
     sessionSettings: 'session-settings-trigger',
+    viewFullPrompt: 'view-full-prompt-trigger',
+    previewFullPrompt: 'preview-full-prompt-trigger',
   },
   model: {
     selectorTrigger: 'model-selector-trigger',
