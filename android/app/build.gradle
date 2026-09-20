@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+// Release signing is loaded from android/keystore.properties, which is ignored by git
+// (see android/.gitignore). Keeping the credential out of the build file means the
+// build is reproducible from a checkout that has no key, and it is loaded
+// conditionally so such a checkout still produces a usable unsigned release instead
+// of failing with a missing-file error.
+//
+// The key is the app's permanent identity for jfyt.chatbox.app: Android will not
+// install an update signed with a different key, so the .jks and its password must
+// be kept together somewhere safe.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace "jfyt.chatbox.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -27,10 +43,25 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // Declared only when the properties exist; an empty signingConfig would fail
+        // the build rather than fall back to unsigned.
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

@@ -53,9 +53,17 @@ captures/
 .idea/navEditor.xml
 
 # Keystore files
-# Uncomment the following lines if you do not want to check your keystore files in.
-#*.jks
-#*.keystore
+# Uncommented for this fork: the release key is deliberately NOT in the repository.
+# The template leaves these commented out because a sample project has nothing to
+# protect, but once a build ships under its own applicationId the key IS the app's
+# permanent identity: losing it means no future update can be installed over an
+# existing one, and leaking it means anyone can sign an update that can.
+#
+# The key itself lives outside the checkout (D:\work2\keystore\, see AGENTS.md);
+# keystore.properties points at it and is ignored here for the same reason.
+*.jks
+*.keystore
+keystore.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
