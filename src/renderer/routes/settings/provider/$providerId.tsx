@@ -534,13 +534,15 @@ function ProviderSettings({ providerId }: { providerId: string }) {
           </PopoverConfirm>
         )}
       </Flex>
+      {/* Plain text, no link: this build ships without the hosted service, and the
+          guide it pointed at lives on chatboxai.app. The hint itself is still worth
+          keeping — it is the only in-app explanation of what to fill in for a custom
+          provider. */}
       {baseInfo.isCustom && language === 'zh-Hans' && (
         <Flex>
           <ScalableIcon icon={IconHelpCircle} />
           <Text span size="xs" c="chatbox-tertiary">
-            <a href="https://docs.chatboxai.app/guides/providers" target="_blank" rel="noopener">
-              {t('Setup guide')}
-            </a>
+            {t('Setup guide')}
           </Text>
         </Flex>
       )}
