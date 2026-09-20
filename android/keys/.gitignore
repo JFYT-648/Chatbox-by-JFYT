@@ -1,0 +1,8 @@
+# This directory holds the release signing material. Nothing here is versioned.
+#
+# Why the blunt rules below instead of a list of secret filenames: a name-based
+# gitignore only protects the names someone remembered to write down. This one is
+# default-deny, so a new key or a renamed password file cannot leak by omission.
+*
+!.gitignore
+!README.md

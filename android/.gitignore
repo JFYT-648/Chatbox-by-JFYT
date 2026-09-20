@@ -59,11 +59,18 @@ captures/
 # permanent identity: losing it means no future update can be installed over an
 # existing one, and leaking it means anyone can sign an update that can.
 #
-# The key itself lives outside the checkout (D:\work2\keystore\, see AGENTS.md);
-# keystore.properties points at it and is ignored here for the same reason.
+# The key lives in android/keys/, which has its own .gitignore that blocks the whole
+# directory. These patterns are the second line of defence: they also cover a .jks or a
+# password file dropped anywhere else in the project by mistake, and a credentials file
+# is plain text - only *.txt / *.jks / *.keystore were ever ignored here, so the file
+# holding the passwords could have been committed by a stray `git add`. It is ignored now.
+key.properties
+keystore.properties
 *.jks
 *.keystore
-keystore.properties
+KEYSTORE-CREDENTIALS.txt
+credentials*.txt
+*password*.txt
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
