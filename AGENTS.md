@@ -1,20 +1,43 @@
 # 定制版 Chatbox —— Agent / 开发者须知
 
 > 这份文档是给**下一个接手的人或 agent** 看的。请先通读「环境与工具链」和「已知陷阱」两节,再动手。
+> 仓库现在有**两个**定制端:Windows/Electron(第 4 章)与**安卓/Capacitor(第 5 章)**。两端的坑完全不同,别把一端的结论套到另一端。
 
 ---
 
 ## 1. 这是什么
 
-`chatboxai/chatbox` 的一个定制分支。
+`chatboxai/chatbox` 的一个定制分支,已产出 Windows 安装包与安卓 APK。
 
 | 项 | 值 |
 |---|---|
 | 上游基线 | commit `0cf406cb`(release 1.23.3) |
-| 定制提交 | `0cf406cb..HEAD`,8 个 |
-| 相对上游改动量 | 94 个文件,+1003 / −4746 行 |
-| 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由 |
+| 定制提交 | `0cf406cb..HEAD`,**17 个**(Windows 阶段 11 个 + 安卓阶段 6 个,见下表) |
+| 相对上游改动量 | **162 个文件,+3397 / −4837 行** |
+| 技术栈 | Electron 35 + React + TypeScript + Mantine + TanStack Router,TanStack 文件路由;移动端用 Capacitor 7(同一套 renderer 产物) |
 | 包管理 | pnpm workspace(`.` / `packages/*` / `release/app`) |
+
+数字用这两条命令复核(逐字节可复现):
+
+```powershell
+$git = 'C:\Program Files\Git\cmd\git.exe'
+$repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
+& $git -C $repo rev-list --count 0cf406cb..HEAD      # 17
+& $git -C $repo diff --shortstat 0cf406cb..HEAD      # 162 files changed, 3397 insertions(+), 4837 deletions(-)
+```
+
+**两个阶段要分开看**,因为安卓阶段是从上面的分界点才开始的:
+
+| 阶段 | 提交区间 | 提交数 | 改动量 |
+|---|---|---|---|
+| Windows/Electron(含安卓平台工程与深链解析修复) | `0cf406cb..3385df89` | 11 | 152 个文件,+3041 / −4750 |
+| 安卓专项(第四批:头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..HEAD` | 6 | 15 个文件,+369 / −100 |
+
+**`3385df89` 是安卓阶段的第一条实质提交**(`fix: route deep links by parsing host and path instead of URL.hostname`),`android/` 工程本身在 `e7604e38` 加入。要单独看安卓改了什么:
+
+```powershell
+& $git -C $repo log --oneline 3385df89..HEAD
+```
 
 **定制目标(按优先级):**
 
@@ -22,7 +45,7 @@
    - **本地留档**:`..\issue-3929.md`(工作目录下,即 `chatbox-custom` 的同级)—— 已抓取的 issue 全文 + 本地处理记录,含实测证据、已修内容与未采纳项的理由。**做安卓端时先读它**,能省掉一轮重复调查
    - 重新抓取:`python .tools/tooling/fetch-issue.py <issue-url> <out.md> [附加说明.md]`
 2. **移除官方云服务与全部升级面** —— 不联网到 chatboxai.app,不推销本版本不包含的服务
-3. **给它独立的打包身份** —— 可与官方 Chatbox 共存,数据互不干扰
+3. **给它独立的打包身份** —— 桌面 `appId` 与安卓 `applicationId` 同为 `jfyt.chatbox.app`,两端都可与官方 Chatbox 共存,数据互不干扰
 
 ---
 
@@ -61,6 +84,20 @@ $env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-
 
 `.tools/tooling/install.ps1` 已封装好工具链与镜像设置,可直接跑。
 
+### 2.5 安卓工具链在 D 盘,不在仓库里
+
+安卓 SDK / JDK / Gradle 缓存都装在 **`D:\work2`**(C 盘空间紧张)。**每个新开的 shell 都要先设环境变量**,否则 Gradle 会去 C 盘找不存在的目录并联网重下(见 5.4)。
+
+| 项 | 路径 | 说明 |
+|---|---|---|
+| Android SDK | `D:\work2\android-sdk` | platform-tools 37.0.1 / `platforms;android-35` / `build-tools;35.0.0` / `cmdline-tools;12.0`(校验脚本固定用 12.0 而非 latest,见下) |
+| JDK(跑 Gradle 用) | `D:\work2\jdk-21.0.2` | **必须 21**,不是 `C:\Program Files\Java\jdk-17` |
+| `GRADLE_USER_HOME` | `D:\work2\gradle-home` | 预热后约 1.6 GB,含腾讯镜像补进去的 Gradle 8.11.1 发行包 |
+| 环境脚本 | `D:\work2\android-env.ps1` | dot-source 即用;另有 `D:\work2\verify-android-toolchain.ps1`(exit 0 = 工具链就绪) |
+| 真机 | Redmi `24069RA21C`(peridot)/ Android 15 / arm64-v8a / WebView `131.0.6778.260` | 模拟器 AVD `jfyt-test`(Pixel 6 / API 35 / x86_64)走 WHPX,两条路都可用 |
+
+**已知小坑**:`cmdline-tools;latest` 的 `sdkmanager` 是个转发 shim,会以 `0xC0000409` 结束(输出正确但退出码非 0),会误判 CI —— 所以校验脚本固定用 `cmdline-tools\12.0`。
+
 ---
 
 ## 3. 命令速查
@@ -84,6 +121,8 @@ Set-Location $repo
 
 > `pnpm package` = `clean.js && build && electron-builder build --publish never`。
 > 产物先落在 `release/build/`,**该目录每次打包都会被清空** —— 最终安装包已另存到 `artifacts/`。
+
+**安卓相关命令见 5.4**(环境变量更多,单独列)。
 
 ---
 
@@ -129,7 +168,7 @@ Set-Location $repo
 
 **`productName` 决定安装目录的「名字」** —— electron-builder 的白名单是 `/^[-_+0-9a-zA-Z .]+$/`(含下划线),所以 `Chatbox_by_JFYT` 原样生效。
 
-⚠️ **但父目录不由它决定**,见「已知陷阱 5.8」—— 必须同时设 `nsis.perMachine: true`,否则默认落到 `%LOCALAPPDATA%\Programs\`。
+⚠️ **但父目录不由它决定**,见「已知陷阱 6.8」—— 必须同时设 `nsis.perMachine: true`,否则默认落到 `%LOCALAPPDATA%\Programs\`。
 
 ### `719d2bf5` 深链协议 / 发布者 / 数据目录
 
@@ -143,13 +182,139 @@ Set-Location $repo
 - 恢复 `custom_win_sign.js`(见「已知陷阱」)
 - 抹平 `release/app/package-lock.json` 版本号
 
+### 安卓阶段(`e7604e38` → `HEAD`)改动一览
+
+| 提交 | 改了什么 |
+|---|---|
+| `e7604e38` | 新增 `android/` 平台工程 + `capacitor.config.ts`;`DocumentSaverPlugin.java` 与 `MainActivity` 的 `registerPlugin` 一并加入 |
+| `97a425cb` | 文档解析器在**每个**平台默认 `local`(`settings-defaults.ts` 不再按 `isDesktopLike` 分支;迁移里旧的 `none` → `local`,原来是 → `chatbox-ai`) |
+| `9630fb3a` | **修掉全平台崩溃**:`ALL_PARSER_OPTIONS` 抽出到 `src/renderer/components/settings/documentParserOptions.ts` 并加空列表守卫,新增 10 个回归测试 |
+| `3385df89` | 深链改用 `parseDeepLinkTarget()` 手写解析,不再依赖 `URL.hostname`(见 6.11);新增 `deep-link.test.ts` 7 个用例 |
+| `672e3a7e` | `delete-source-maps.js` 改递归遍历,真正删掉 389 个 sourcemap(见 6.17) |
+| `a29e22ec` | 断掉日志审计漏掉的 3 个 `chatboxai.app` 调用:`useVersion.checkNeedUpdate` / `RemoteDialogWindow` 的 `dialog_config` / `useCopilots.listCopilotsByCursor`(均在数据层早返回,调用点与 UI 保留) |
+| `64e3a51a` | 预置搭档头像去掉 `static.chatboxai.app`(7 处 `picUrl`,走 `Avatar.tsx` 的本地 fallback);提供方设置页的 Setup guide 去链接留文字 |
+| `c27042c6` | release 改用本仓库自己的密钥签名(`android/app/build.gradle` 条件式读 `keystore.properties`;`android/.gitignore` 放开 `*.jks` / `*.keystore` / `keystore.properties`,见 5.3) |
+
 ---
 
-## 5. 已知陷阱
+## 5. 安卓端(Windows/Electron 之外的第二端)
 
-### 5.1 有 11 个测试失败 —— 那是**基线**,别去修
+> 完整报告与全部原始证据在 `.tools/evidence/android-round2-changes-and-verification.md`(§10 产物审计、§11 APK 字符串扫描、§13 设备端验收、§15 第四批改动)。
+> 本章只写「接手须知」;要查细节去那份报告,**不要在这里重复**。
 
-本机(Windows,缺 ripgrep)在**未改动的上游 commit** 上就有 11 项失败:
+### 5.1 为什么仓库里原本没有 `android/`
+
+上游把原生工程**移出仓库**了:`android/` 与 `ios/` 一直提交到 **`v1.15.4`**(`git log --oneline --all -- android` 里可见 `b352ab20 v1.15.4`),之后被删掉,基线 `0cf406cb` 的工作树里**没有 `android/` 目录**(`git ls-tree 0cf406cb --name-only` 可证)。上游的发布流程改成在 CI 里用 `npx cap add android` 现场生成。
+
+所以本仓库的做法是**生成后提交进来**:`npx cap add android` 生成平台工程,`capacitor.config.ts` 承载原先散在平台工程里的设置,`.gitignore`(Capacitor 自带)排除 `build/`、`.gradle/`、`app/src/main/assets/public`、`capacitor.build.gradle`、`capacitor.plugins.json` 等生成物 —— 因此把平台工程纳入版本控制是安全的,也与上游 `v1.15.4` 时代把原生工程提交进仓库的做法一致。
+
+**可提交的文件共 54 个**(`git ls-files android | Measure-Object`),其中真正被定制的是:
+
+| 文件 | 定制内容 |
+|---|---|
+| `android/app/src/main/AndroidManifest.xml` | 深链 intent-filter(见 5.2) |
+| `android/app/src/main/java/jfyt/chatbox/app/DocumentSaverPlugin.java` | 补回上游丢失的原生插件(见 6.15) |
+| `android/app/src/main/java/jfyt/chatbox/app/MainActivity.java` | 手动 `registerPlugin(DocumentSaverPlugin.class)`(见 6.12) |
+| `android/app/build.gradle` | `applicationId` / `namespace` / `versionCode 1023003` + 条件式 release 签名(见 5.3) |
+| `android/app/src/main/res/values/strings.xml` | `app_name` = `Chatbox by JFYT` |
+| `android/variables.gradle` | compileSdk/targetSdk 35、minSdk 23 |
+| `android/.gitignore` | 放开 `*.jks` / `*.keystore` / `keystore.properties`(见 5.3) |
+
+### 5.2 打包身份
+
+| 项 | 值 | 根因 / 说明 |
+|---|---|---|
+| `applicationId` / `namespace` | `jfyt.chatbox.app` | 与 Windows `electron-builder.yml` 的 `appId` **逐字节一致**;同时是合法 Java 包名。它决定设备上的安装身份与私有数据目录 `/data/data/<applicationId>/`,所以与官方版天然隔离 |
+| `appName` | `Chatbox by JFYT` | launcher 显示名 |
+| `versionName` / `versionCode` | `1.23.3` / `1023003` | 版本值取自 `release/app/package.json`(**权威版本在这里**,根 `package.json` 停在 `0.0.1`);`versionCode` 沿用上游 `1*1e6 + minor*1e3 + patch` 编码,必须是单调递增的 32 位整数 |
+| `androidScheme` | **`'https'`,显式写死在 `capacitor.config.ts`** | 它决定 WebView 的 origin,origin 决定 localStorage/IndexedDB 归属。Capacitor 5→6 变过一次默认值并导致历史数据丢失,上游正是因此在配置里手写。本项目是全新身份、未在任何 origin 下发布过,所以取 Capacitor 7 默认的 `https`(而非上游的 `http`),保留安全上下文 |
+| `cleartext` | `true` | 模型设置里要能填局域网地址(如 `http://192.168.1.x:11434` 的 Ollama);Android 9+ 默认禁明文 |
+| 深链 scheme | `jfyt-chatbox` | 定义在 `src/shared/deep-link.ts` 的 `DEEP_LINK_SCHEME`,在 `AndroidManifest.xml` 里注册 `VIEW` + `DEFAULT` + `BROWSABLE` |
+| release 签名 | `android/keystore.properties` → `D:\work2\keystore\jfyt-chatbox-release.jks`(alias `jfyt-chatbox`,RSA 4096) | 两个文件都在 gitignore 内,**不在仓库里**。凭据副本:`D:\work2\keystore\KEYSTORE-CREDENTIALS.txt` |
+
+**改协议名必须改两处,而且第二处不会自己报错**:`src/shared/deep-link.ts` 与 `android/app/src/main/AndroidManifest.xml`。Windows 侧有 `verify-identity.cjs` 交叉校验 `installer.nsh`,**安卓侧没有等价的守护** —— 漏改的表现是「应用被正确拉起,但路由被静默跳过」。`.tools/tooling/verify-android-identity.cjs` 里的深链检查能抓到这个(它要求 `VIEW`+`DEFAULT`+`BROWSABLE` 齐备,已做变异测试验证「有牙」),所以**改完就手动跑它**。
+
+身份交叉校验(`verify-android-identity.cjs`)在最后修改后实测 **8/8 通过**:
+
+```
+OK  appId agrees with Windows          jfyt.chatbox.app
+OK  appId is a valid Java package name
+OK  strings.xml package_name / app_name
+OK  build.gradle applicationId / namespace / version  jfyt.chatbox.app / 1.23.3 (1023003)
+OK  deep-link scheme agrees with src/shared/deep-link.ts   jfyt-chatbox
+```
+
+### 5.3 release 签名(提交 `c27042c6`,2026-09-20)
+
+`android/app/build.gradle` 会**条件式**读取 `android/keystore.properties`(`hasReleaseKeystore`):文件不存在时完全跳过签名配置,所以没有密钥的检出**仍能产出 unsigned release 而不报错**,构建可复现。同一提交里 `android/.gitignore` 放开了 Capacitor 模板中注释掉的 `*.jks` / `*.keystore`,并新增 `keystore.properties`。
+
+| 项 | 值 |
+|---|---|
+| keystore | `D:\work2\keystore\jfyt-chatbox-release.jks`(**在仓库外**) |
+| 凭据副本 | `D:\work2\keystore\KEYSTORE-CREDENTIALS.txt` + 仓库内被 ignore 的 `android/keystore.properties` |
+| alias | `jfyt-chatbox`,RSA 4096,有效期 10000 天 |
+| DN | `CN=Chatbox by JFYT, OU=Android, O=JFYT, L=Unknown, ST=Unknown, C=CN` |
+
+**`keystore.properties` 与 `*.jks` 都不在版本库里,也绝不要提交。** 值得单独说清为什么:release key 是这个 `applicationId` 的**永久身份** —— 丢了它,已安装的用户永远收不到更新(Android 拒绝用不同密钥签名的覆盖安装);泄露了它,任何人都能签出可覆盖安装的假更新。所以 `.jks` 与密码必须一起备份到安全的地方。
+
+验证签名是否真的生效(**不要只看 `apksigner verify` 的退出码**,直接看证书指纹):
+
+```powershell
+& 'D:\work2\jdk-21.0.2\bin\keytool.exe' -printcert -jarfile <apk> | Select-String 'SHA256'
+```
+
+实测指纹(2026-09-20):release 包 `F1:22:CC:56:E9:35:7E:F2:C3:4D:1C:20:09:1A:29:00:90:0C:C4:97:EE:B0:AD:DD:2C:92:4A:F2:A1:89:57:4A`;debug 包 `4D:E7:24:13:61:08:87:83:6B:32:31:E0:E1:1F:0D:47:72:58:B4:6F:2B:BA:1E:38:16:DD:68:AE:68:CD:C1:F8`(两者不同 = release 用的确实是自己的密钥,不是 debug key)。
+
+### 5.4 怎么构建安卓版
+
+**每个新开的 shell 都要先设这些环境变量**(`D:\work2\android-env.ps1` 里已封装,但它把 `JAVA_HOME` 指向 JDK 17,需要覆盖):
+
+```powershell
+$repo='C:\Users\Administrator\Desktop\work\chatbox-custom'; $node22="$repo\.tools\node22"
+$env:ANDROID_HOME='D:\work2\android-sdk'; $env:ANDROID_SDK_ROOT='D:\work2\android-sdk'
+$env:JAVA_HOME='D:\work2\jdk-21.0.2'; $env:GRADLE_USER_HOME='D:\work2\gradle-home'
+$env:PATH = "D:\work2\jdk-21.0.2\bin;$node22;" + $env:PATH
+$env:GRADLE_OPTS='-Xmx4096m'
+Set-Location $repo
+
+# 1) 构建 renderer 产物并同步进 android/ 工程（这一步会跑 delete-sourcemaps + npx cap sync android）
+& cmd /c "`"$node22\pnpm.cmd`" run mobile:sync:android"
+
+# 2) 编译 APK
+Set-Location "$repo\android"
+.\gradlew.bat assembleDebug   --no-daemon --offline     # 依赖已全在缓存里，离线可编（实测 BUILD SUCCESSFUL in 16s）
+.\gradlew.bat assembleRelease --no-daemon --offline     # 有 keystore.properties 时产出 app-release.apk（已签名）
+
+# 3) 真机验收（退出码 0 = 全过；-Untrusted 跳过卸载等破坏性步骤）
+& "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
+  -File "$repo\.tools\tooling\android-acceptance.ps1" -Device 248311d1
+```
+
+顺序很重要:`mobile:sync:android` = `build:renderer && delete-sourcemaps && cap sync android`。**sourcemap 清理必须发生在 `cap sync` 之前** —— `cap sync` 会把 `release/app/dist/renderer` 整个拷进 `android/app/src/main/assets/public/`。历史上这两步的顺序错了,结果 389 个 `.map` 直接进 APK(见 6.17)。
+
+#### 三个必踩的坑(每个都有根因,不是"注意 X")
+
+| # | 现象 | 根因 | 解法 |
+|---|---|---|---|
+| 1 | `gradlew` 卡在下载 Gradle 发行包然后 10 秒超时失败 | 不设 `GRADLE_USER_HOME` 时 Gradle 回落到 `C:\Users\Administrator\.gradle`(不存在),于是去 `services.gradle.org` 下 `gradle-8.11.1-all.zip` —— 而**官方源在这条网络上被限速到 39 KB/s**(实测 845 KB / 21.5 s),210 MB 要 1.5 小时。腾讯镜像 `mirrors.cloud.tencent.com/gradle/` 实测 **2301 KB/s**,快 59 倍 | `$env:GRADLE_USER_HOME='D:\work2\gradle-home'`(发行包已补进缓存),或先 `. D:\work2\android-env.ps1` |
+| 2 | 编译报 **「无效的源发行版:21」**(`Invalid source release: 21`) | 所有 Capacitor 插件的 `android/build.gradle` 以及 `android/app/capacitor.build.gradle` 都写死 `sourceCompatibility/targetCompatibility = JavaVersion.VERSION_21`,而它们用的是 `compileOptions`、**没有声明 Java toolchain** —— 于是 AGP 用**跑 Gradle 的那个 JVM** 去编译它们。JDK 17 的 javac 不支持 `--release 21`。(只"发现"JDK 21 不够:那只会让 Kotlin toolchain 满足,`compileDebugJavaWithJavac` 仍失败) | 让 Gradle **自己跑在** JDK 21 上:`$env:JAVA_HOME='D:\work2\jdk-21.0.2'` 且把它加到 `PATH` 最前。AGP 8.7 的最低下限其实是 17,用 21 更宽裕 |
+| 3 | release 打包报 `OutOfMemoryError: Java heap space` | `android/gradle.properties` 把 `org.gradle.jvmargs` 钉在 `-Xmx1536m`,而 release 要把 37 MB 的 web 产物(历史上是 93 MB)压实进 APK,`:app:compressReleaseAssets` 会撑爆 1536m | `$env:GRADLE_OPTS='-Xmx4096m'`(**环境变量优先于** `org.gradle.jvmargs`,所以不用改仓库里那个值) |
+
+**其他相关事实**
+
+- 代理:`HTTP_PROXY` / `HTTPS_PROXY` 为空,命令行工具默认不走代理;依赖已全缓存,`--offline` 够用
+- `android/local.properties`(内容 `sdk.dir=D\:\\work2\\android-sdk`)是构建必需且已被 gitignore
+- 仓库外的构建加速设施(都可 `Remove-Item` 撤销,不污染仓库):`D:\work2\gradle-home\init.gradle`(阿里云 Maven 镜像)、`D:\work2\gradle-home\gradle.properties`(`org.gradle.java.installations.paths=D:\work2\jdk-21.0.2`)
+- 不要并行跑多个 Gradle 实例(本机 15.2 GB 内存),用 `--no-daemon`
+- `android/app/src/main/assets/public/` 是 `cap sync` 的产物,已被 gitignore;实测当前 37.6 MB、**`.map` 文件 0 个**
+
+---
+
+## 6. 已知陷阱
+
+### 6.1 有 11 个测试失败 —— 那是**基线**,别去修
+
+本机(Windows,缺 ripgrep)在**未改动的上游 commit** 上就有 11 项失败(分布在 8 个文件里):
 
 ```
 src/main/copy-ripgrep.test.ts
@@ -162,15 +327,17 @@ src/main/session-attachment-rag/file-loaders.test.ts
 src/renderer/stores/session/attachment-ownership.test.ts
 ```
 
-**判断自己是否引入回归的正确方法**:把失败集合与 `.tools/evidence/baseline-test-failures.log` 对比。基线用 `git stash` 在 `0cf406cb` 上复跑得到,已逐条确认一致。
+**判断自己是否引入回归的正确方法**:把失败集合与 `.tools/evidence/baseline-test-failures.log` 对比(用 `Compare-Object` 看**两个方向**是否都为空)。基线用 `git stash` 在 `0cf406cb` 上复跑得到,已逐条确认一致。
 
-### 5.2 `custom_win_sign.js` / `release-win.sh` 上游 main 分支缺失
+当前全量结果(`.tools/evidence/full-suite-final.log`,2026-09-20):`Test Files 8 failed | 433 passed | 2 skipped`、`Tests 11 failed | 4478 passed | 71 skipped`,失败集合与基线**逐条一致**。
+
+### 6.2 `custom_win_sign.js` / `release-win.sh` 上游 main 分支缺失
 
 `electron-builder.yml` 引用 `./custom_win_sign.js`,但该文件只存在于**悬空提交** `1629a9fc`(不属于任何分支)。`resolveFunction()` 在模块缺失时会**抛错终止构建**。
 
-已从该提交恢复。缺失的还有 `release-win.sh`(`pnpm release:win` 用)和 `.erb/scripts/delete-source-maps-runner.js`(`pnpm build:web` 用)—— 都不影响 Windows 打包。
+已从该提交恢复。缺失的还有 `release-win.sh`(`pnpm release:win` 用)和 `.erb/scripts/delete-source-maps-runner.js`(`pnpm build:web` 与 `pnpm mobile:sync:android` 都会调它,已从悬空提交 `f0ab83a7` 恢复)—— 前者不影响 Windows 打包。
 
-### 5.3 显示器 150% 缩放 → 应用渲染成窄屏布局
+### 6.3 显示器 150% 缩放 → 应用渲染成窄屏布局
 
 本机 `devicePixelRatio = 1.5`,窗口 1027 物理像素只等于 471 CSS 像素,低于 MUI 的 `sm` 断点,应用会走**移动端布局**(设置侧栏不显示)。
 
@@ -180,11 +347,11 @@ src/renderer/stores/session/attachment-ownership.test.ts
 & "$node22\node.exe" .tools\tooling\cdp-eval.mjs --file .tools\tooling\cdp-expressions\probe-desktop.js --viewport 1400x900
 ```
 
-### 5.4 Electron 窗口可能启动即隐藏
+### 6.4 Electron 窗口可能启动即隐藏
 
 `IsWindowVisible` / `WS_VISIBLE` 为 false 时窗口不可见(启动期竞争导致)。用 `.tools/tooling/list-windows.ps1` 检查。
 
-### 5.5 三个 userData 目录,别搞混
+### 6.5 三个 userData 目录,别搞混
 
 | 场景 | 目录 | 来源 |
 |---|---|---|
@@ -192,15 +359,17 @@ src/renderer/stores/session/attachment-ownership.test.ts
 | 打包版 | `%APPDATA%\jfyt.chatbox.app` | `release/app/package.json` 的 `productName` |
 | 官方版 | `%APPDATA%\xyz.chatboxapp.app` | **用户真实数据,禁止访问** |
 
-### 5.6 已修掉的死代码,别改回去
+安卓端的数据在设备上:`/data/data/jfyt.chatbox.app/`(SQLite 在 `databases/`,应用日志在 `files/chatbox-app.log`)—— 与官方 APK 的目录天然隔离。
+
+### 6.6 已修掉的死代码,别改回去
 
 `model.injectDefaultMetadata`(声明在 `src/shared/models/abstract-ai-sdk.ts`,由 provider 定义从 `globalSettings` 赋值)**至今没有任何地方读取**。真正的门控在 `agent-harness.ts` 用 `globalSettings.injectDefaultMetadata` 直接判断。在 provider 层"补上读取"是错误做法。
 
-### 5.7 `useChatboxAIModels` 曾是无条件联网点
+### 6.7 `useChatboxAIModels` 曾是无条件联网点
 
 它**不登录也会**在挂载时请求 chatboxai.app 拉模型清单。现已 `enabled: false` 并返回空目录。改动它时注意保持这个性质。
 
-### 5.8 安装目录由**两部分**决定,只看 `productName` 会判断错
+### 6.8 安装目录由**两部分**决定,只看 `productName` 会判断错
 
 `getWindowsInstallationDirName()` 只决定叶目录的**名字**,**父目录**由安装模式决定:
 
@@ -220,11 +389,11 @@ StrCpy $0 "$LocalAppData\Programs"       ; → per-user
 本项目设为 `perMachine: true`,所以是 `C:\Program Files\Chatbox_by_JFYT`。
 改这里之前请先跑 `verify-identity.cjs` 确认(`install mode` 一行会直接说明)。
 
-### 5.9 locale JSON 改写的安全做法
+### 6.9 locale JSON 改写的安全做法
 
 14 个语言文件按英文源串为 key。手动追加 key 前**先做字节级 round-trip 校验**(`json.dumps(data, indent=2, ensure_ascii=False) + "\n"` 必须能完整复现原文件),否则会重排 1400+ 条无关条目。只需补 `en` / `zh-Hans` / `zh-Hant`,其余回退到 `en`(`fallbackLng: 'en'`)。
 
-### 5.10 URL 协议不由安装器注册 —— 卸载必须手动清
+### 6.10 URL 协议不由安装器注册 —— 卸载必须手动清
 
 `app.setAsDefaultProtocolClient()` 是在**应用运行时**写 `HKCU\Software\Classes\<scheme>` 的,NSIS 安装器完全不知道这件事。所以卸载器默认**不会**清理该键,结果留下一个**指向已删除 exe 的死协议处理器**,之后点 `<scheme>://` 链接必然失败。
 
@@ -241,16 +410,156 @@ StrCpy $0 "$LocalAppData\Programs"       ; → per-user
 
 另外要注意:`setAsDefaultProtocolClient` 只写 HKCU(即使进程已提权),所以 `HKLM` 那行通常是空操作,保留是为了应对将来以其他方式注册的情况。
 
+### 6.11 非 special scheme 的 URL 解析**随 WebView 版本漂移** —— 所以手写 `parseDeepLinkTarget()`
+
+`mobile_platform.ts` 原先用 `new URL(link).hostname === 'provider'` 判断深链目标。对**非 special scheme**(URL 标准不认识的自定义 scheme,包括我们的 `jfyt-chatbox`),解析器**不把 `://` 之后当成 authority**。同一份输入在不同运行时上结果不同:
+
+| 环境 | `new URL('jfyt-chatbox://provider/import?config=x')` |
+|---|---|
+| 模拟器 · WebView **124**.0.6367.219 | `hostname=""` `pathname="//provider/import"` → 匹配**失败** |
+| 真机 · WebView **131**.0.6778.260 | `hostname="provider"` `pathname="/import"` → 与 Node 一致 |
+| Node 22 | `hostname="provider"` `pathname="/import"` |
+
+所以根因不是"安卓上必然失败",而是**在部分 WebView 版本上失败**。Android WebView 是**独立于固件更新**的组件,124 这个量级的版本仍在大量使用;而只在新设备上验证会漏掉它。修法是手写拆分(`src/shared/deep-link.ts` 的 `parseDeepLinkTarget()`),让行为跨版本一致,契约用 Node 上的单元测试锁住。
+
+**教训(值得记住)**:一个只在旧运行时复现的缺陷,只用一台新设备验证会漏掉,只用旧模拟器验证又会误判影响面 —— **两边都测**才得出准确结论。
+
+### 6.12 Capacitor 7 的插件自动发现**只覆盖 npm 安装的插件**
+
+Capacitor 7 从生成资产 `capacitor.plugins.json` 里发现插件(`PluginManager` 在 `BridgeActivity.onCreate` 里加载该文件,再反射每个 `classpath`)。**那个文件只列 npm 安装的插件** —— 所以**本应用内自写的插件永远不会被自动发现,必须手动 `registerPlugin`**。
+
+`MainActivity.java` 就是为此存在的:
+
+```java
+@Override
+public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(DocumentSaverPlugin.class);   // 必须在 super.onCreate 之前
+    super.onCreate(savedInstanceState);
+}
+```
+
+`registerPlugin` 只是往 `bridgeBuilder` 追加,而那个 builder 是 `BridgeActivity` 的字段初始化器(先于本方法执行),所以放在 `super.onCreate` 之前是安全的,也是 Capacitor 官方给本地插件的写法。
+
+### 6.13 MIUI 禁止 `adb shell input` 与 `settings put` —— 自动化点击/唤醒在这台设备上不可行
+
+在这台真机(Redmi 24069RA21C / Android 15 / MIUI)上**实测**(2026-09-20,设备 `248311d1`):
+
+| 命令 | 结果 |
+|---|---|
+| `adb shell input tap 5 5` | `SecurityException: Injecting input events requires the caller … to have the INJECT_EVENTS permission`(exit 255) |
+| `adb shell input keyevent 26` | 同一条 `INJECT_EVENTS` 异常(exit 255);**实测它并没有把息屏的设备唤醒**(`mWakefulness` 仍为 `Dozing`) |
+| `adb shell settings put system screen_off_timeout 60000` | `SecurityException: com.android.shell was not granted this permission: android.permission.WRITE_SETTINGS`(exit 255) |
+| `adb shell settings get system screen_off_timeout` | 正常(exit 0)—— **读**没被禁,只有**写**被禁 |
+
+根因:MIUI 收紧了 shell 用户的这两项授权(原生 Android 的 `shell` 用户通常持有 `INJECT_EVENTS`,并有 `settings put` 的 appop 例外)。
+
+**后果(实际操作上最重要的一点)**:`android-acceptance.ps1` 的**第 2 步「屏幕必须是醒的」是硬失败前置条件**,而它尝试的 `input keyevent 26` 唤醒在本机**不会成功**。所以跑验收前**必须人工点亮并解锁手机**,否则第 2 步直接 FAIL,而且后续所有视觉断言都会失去意义(见 6.14)。
+
+> ⚠️ `android-acceptance.ps1` 里那条注释说「`input keyevent 26` 在 MIUI 上仍能唤醒屏幕」—— **就本机实测而言这句是错的**(实测未能唤醒)。当时通过的那一轮里设备本来就是 `Awake`,所以那条回退路径从未被真正走到。接手时以本节的实测为准。
+
+### 6.14 设备息屏锁屏时 `screencap` 返回**逐字节相同**的黑帧 —— 会让所有视觉检查真空通过
+
+设备处于 `mWakefulness=Dozing` / `mDreamingLockscreen=true` 时,`screencap` 只返回全黑帧。危险的地方不在画面难看,而在**判据失效**:「没读到文字」与「没有任何可断言的内容」无法区分,于是所有视觉检查**真空通过**。实测后果:验收脚本报了一个干净的 PASS,而它的两张截图都是空白。
+
+**确定性证据**:对 `D:\work2` 下那批可疑截图算 SHA256,发现 **9 个文件、9 个不同时刻、逐字节完全相同**(都是 19,233 B,共享同一个哈希);设备唤醒后的截图**每个哈希都不同**且大 3–5 倍。
+
+所以脚本现在做两件事:**把屏幕状态提升为前置条件并硬失败**,并且**比对本次截图与上一张的 SHA256 —— 相同即判失败**(尺寸阈值只能说"可疑",哈希相同是"确定没重绘")。写新的设备端检查时请照抄这两条,不要退回按文件大小判断。
+
+### 6.15 `DocumentSaver` 原生插件的来龙去脉:上游丢了,我们补回来了
+
+渲染层一直在调 `DocumentSaver`:`src/renderer/platform/filter_writer.ts` 有 **5 处** `AndroidDocumentSaver.saveFile({ sourceUri, suggestedName, mimeType })`,经 `src/renderer/platform/android_document_saver.ts`(`registerPlugin<…>('DocumentSaver')`)发出。
+
+但 **Java 侧从没提交过** —— 上游用 `npx cap add android` 现场生成平台工程、不在仓库里保留原生源码,这个插件就这样丢了。后果:安卓端「导出会话/导出文件」在第一次调用时就失败。
+
+现已补回:`android/app/src/main/java/jfyt/chatbox/app/DocumentSaverPlugin.java`,并在 `MainActivity` 手动注册(见 6.12)。行为是走 SAF 的 `ACTION_CREATE_DOCUMENT` 让用户选目标,然后**在本进程内**流式拷贝(`@capacitor/filesystem` 写出的临时文件在应用自己的 cache 里,用自己的 `ContentResolver` 直接读、不把 `file://` 交给别的应用,把授权面缩到只剩输出文档);用户取消时以 `SAVE_CANCELED` / `"Save canceled"` reject —— 这个**码与文案是 `filter_writer.ts` 里 `isSaveCanceledError()` 逐字匹配的**,改一处必须改另一处。
+
+### 6.16 非桌面端曾因「解析器选项列表为空」整体崩溃(已修,别改回去)
+
+`DocumentParserSettings.tsx` 的 `ALL_PARSER_OPTIONS` 在移除 Chatbox AI 之后只剩 `local` 与 `mineru`,而**两项都被标了 `desktopOnly: true`** → 任何 `platform.type !== 'desktop'` 的环境过滤出**空数组** → `parserOptions[0].value` 抛 `TypeError: Cannot read properties of undefined (reading 'value')`,页面被错误边界接管。
+
+- **安卓必然命中**(`type === 'mobile'`),**Web 版同样命中**(`type === 'web'`)—— 所以这是 Windows 定制留下的、当时没暴露的缺陷,不是安卓新问题
+- `local` 被标 `desktopOnly` 本身就是错的:`MobilePlatform.parseFileLocally` 与 `WebPlatform.parseFileLocally` **都实现了**(走 `parseFileLocallyInBrowser`);只有 `mineru` 真的不可用
+
+修法:纯逻辑抽到 `src/renderer/components/settings/documentParserOptions.ts`(`ALL_PARSER_OPTIONS` / `getAvailableParserOptions` / `resolveCurrentParserType`),`local` 恢复全平台可用,`resolveCurrentParserType` 对空列表做守卫,并新增 10 个用例的回归测试(含"列表永不为空"与"任一平台都不再提供 chatbox-ai")。
+
+### 6.17 `rimraf` 的 `glob` 选项在 Windows 上匹配不到 `**/*.js.map`
+
+源起:Vite 把 sourcemap 写在每个 chunk 旁边(`renderer/js/*.js.map`),实测 **391 个 map 只删掉 2 个**。当时以为"恢复上游 `f0ab83a7` 那版(含 `**/*.js.map`)就好了"—— **实测不行,上游那版在 Windows 上同样是坏的。**
+
+**根因**:`rimraf` 的 `glob` 选项直接委托给 `glob` 包,而 **`glob` 只认正斜杠**;`path.join()` 在 Windows 上产出反斜杠。于是反斜杠破坏了模式:
+
+| 模式 | 传给 glob 的形态 | 结果 |
+|---|---|---|
+| `path.join(dir, '*.js.map')` | `...\renderer\*.js.map` | 无分隔符需要转换 → **能匹配** |
+| `path.join(dir, '**/*.js.map')` | `...\renderer\**/*.js.map` | 反斜杠破坏模式 → **匹配 0 个** |
+
+这精确解释了「只删掉 2 个」:main + preload 各一个平铺模式,388 个嵌套的 `js/*.map` 一个都没删 —— **而且是静默的,不报错**。
+
+**修法**:不用 glob,改**递归目录遍历**(`fs.readdirSync(..., { withFileTypes: true })` + 显式后缀判断)。目录遍历没有路径语法歧义,不会像畸形 glob 那样"静默退化为零匹配";同时**输出删除计数**,让回归在构建日志里可见(实测 `deleteSourceMaps: removed 389 source map file(s)`)。
+
+**这类坑的通用教训**:一个"静默匹配零个"的工具比一个报错的工具危险得多。凡是用 glob 的地方,都要问一句"它在 Windows 上拿到的是正斜杠吗?"。
+
+**顺序上的连带要求**:`pnpm mobile:sync:android` = `build:renderer && delete-sourcemaps && cap sync android`,清理必须在 `cap sync` 前。历史上顺序对但 glob 坏,389 个 `.map` 直接进了 APK。
+
+### 6.18 Windows PowerShell **5.1** 的 `ValueFromRemainingArguments` 会让调用永久挂起而不报错
+
+本机是 Windows PowerShell 5.1(没有 pwsh 7)。下面这种"看起来最自然"的转发任意参数写法:
+
+```powershell
+function Invoke-Adb {
+  param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args) ...
+}
+```
+
+在该版本上会让调用**永久挂起**(实测对照:同样的 `adb logcat -b crash -d`,经普通 `[string[]]` 参数**瞬间返回**,经 `ValueFromRemainingArguments` **永不返回**)。**对一个打算无人值守运行的脚本来说,静默挂死是最坏的失败模式。**
+
+另一个坑:参数名 `$Args` 是函数内的自动变量,声明它会与之冲突。
+
+现用写法:**收单个字符串参数,内部按空白拆分**:
+
+```powershell
+function Invoke-Adb {
+  param([string]$AdbCommandLine)
+  $parts = $AdbCommandLine -split '\s+' | Where-Object { $_ -ne '' }
+  if ($Device) { & $adb -s $Device @parts 2>&1 } else { & $adb @parts 2>&1 }
+}
+```
+
+### 6.19 验收脚本的判据比被测对象更容易出错
+
+`android-acceptance.ps1` 第一版给出的结论是**错的**,四个缺陷的根因全在**判据**上,不在被测应用。先怀疑脚本、再用对照实验定位,而不是去改被测对象:
+
+| # | 症状 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 脚本**无限挂起** | 见 6.18 | 单字符串参数 + 内部拆分 |
+| 2 | 假失败:`navigation callback was not registered` | `am start` 后固定等 8 秒不够;`appUrlOpen` 在 React 注册导航回调**之前**到达是正常现象,`triggerNavigation()` 会打印该警告 | 删掉这条弱判据;改为**等应用就绪**(轮询 logcat 里的 `SplashScreen.hide`)+ **用 OCR 验证最终落在哪个页面** |
+| 3 | 假通过:19,233 B 空白截图判 `OK` | 见 6.14 | 屏幕状态提升为硬前置 + 两次截图 SHA256 比对 |
+| 4 | 假失败:`crash buffer -- non-empty` | 崩溃缓冲里那条是**探测屏幕状态时我自己**跑 `svc power stayon true` 让 `com.android.commands.svc` 崩的记录,与应用无关;且 `logcat -c` **不会**清 crash buffer | 启动**前**快照 crash buffer,结束时只把**新增且含本应用包名**的条目判为失败 |
+
+**教训**:一个"能跑完"的验收脚本,如果判据错了,比没有脚本更危险 —— 它会给出**确定的错误结论**。
+
+### 6.20 CDP 移动端脚手架也要按真实调用形状桩
+
+无 SDK 也能验移动端 UI:把 `mobile_app` 产物起成静态站点,在 `<head>` 最前注入 Capacitor 桥桩,用无头 Edge + CDP 读真实 DOM。脚手架本身的坑(前四条已写进 `.tools/tooling/serve-mobile-build.mjs` 的注释,重走会浪费一小时):
+
+1. **只设 `window.Capacitor` 无效** —— `@capacitor/core` 求值时会 `win.Capacitor = createCapacitor(win)` 覆盖它,并把平台定为 `'web'`。平台判定顺序是 `CapacitorCustomPlatform` → `window.androidBridge` → `'web'`
+2. **只给平台不够** —— 插件只有通过 `cap.PluginHeaders` 才会走原生实现,没有 headers 时 Android 无实现可解析
+3. **`getPlatform()` 返回 `'web'` 的后果是误导性的** —— SQLite 解析到 **web 实现**,报 `The jeep-sqlite element is not present in the DOM!`,应用在存储水合阶段就死,永远不挂载
+4. **SQLite 桩必须是真实现** —— 全返回空结果会让存储迁移"写了版本号→读回来是空→要求重启"**无限循环**;实现内存版 `key_value(key,value)` 表即可(应用只用这一张表)
+5. **Edge 必须独立进程启动** —— 用管道(`| Select-Object`)接 `msedge.exe` 的 stdout 会连带把浏览器杀掉,CDP 端口随即消失;要用 `Start-Process -PassThru`
+
 ---
 
-## 6. 验证方法与工具
+## 7. 验证方法与工具
 
 `.tools/tooling/` 下的脚本都是可复用的,不依赖本次会话:
 
+### 7.1 桌面 / Windows
+
 | 脚本 | 用途 |
 |---|---|
-| `cdp-eval.mjs` | 通过 Chrome DevTools 协议读写运行中的应用 DOM(可强制视口) |
-| `cdp-expressions/*.js` | 现成的页面表达式(设置页导航、模型提供方列表、元数据说明展开等) |
+| `cdp-eval.mjs` | 通过 Chrome DevTools 协议读写运行中的应用 DOM(可强制视口;**已扩展 `--mobile` / `--dsf`,并支持 `CDP_URL_PATTERN`**) |
+| `cdp-expressions/*.js` | 现成的页面表达式(设置页导航、模型提供方列表、元数据说明展开;`probe-mobile-*.js` 系列是移动端探针) |
 | `capture-ui.mjs` | CDP 截图(输出到 `.tools/evidence/shots/`) |
 | `ocr.ps1` | Windows 内置 OCR(中英),用于本模型无法读图的场合 |
 | `capture-window.ps1` / `list-windows.ps1` | 枚举并抓取原生窗口,排查窗口可见性 |
@@ -259,9 +568,24 @@ StrCpy $0 "$LocalAppData\Programs"       ; → per-user
 | `find-in-binary.cjs` | 在二进制里查字符串(UTF-16LE / UTF-8),验证是否编译进安装包 |
 | `snapshot-install.ps1` | **快照安装/卸载会碰到的所有位置**(目录、注册表、协议、快捷方式、userData),两次快照 diff 就是残留清单 |
 | `fetch-issue.py` | 抓取 GitHub issue 页面并转成 Markdown(REST API 在本网络返回 403,故走页面内嵌 JSON);第三个参数可附加一段本地说明 |
+| `fetch-doc.mjs` | 文档抓取(HTML→Markdown),核对官方工具链要求 |
 | `install.ps1` | 一键装依赖(含工具链与镜像) |
 
-### 验证安装/卸载残留的正确方法
+### 7.2 安卓
+
+| 脚本 | 用途 |
+|---|---|
+| `verify-android-identity.cjs` | 安卓身份与深链 scheme 交叉校验(8 项)。深链部分**解析 intent-filter 区块**,要求 `VIEW`+`DEFAULT`+`BROWSABLE` 齐备且 scheme 匹配,并检测重复 filter —— 已用**变异测试**(抽掉 `BROWSABLE`)验证它真的会 FAIL,不是橡皮图章 |
+| `android-acceptance.ps1` | **真机/模拟器端到端验收**:安装 → 包存在 → 启动 → 进程存活 → 前台 → 截图(校验 PNG 魔数 + 与上一张哈希比对) → 崩溃扫描 → 深链 4 项(scheme 已注册 / 已投递 / 未报 unhandled / OCR 确认落在哪一页) → 数据目录 → 卸载 → 确认零残留 → 复装复启 → 最终卸载。**退出码 0/1,可当发布闸门**;`-Untrusted` 跳过破坏性步骤。用法:`-Device <adb serial>`、`-Apk <path>`(默认 debug 包)、`-DeepLink <url>` |
+| `serve-mobile-build.mjs` | 起静态站点 + 注入 Capacitor 原生桥桩(平台 / custom platform / PluginHeaders / nativePromise / 状态化 SQLite),供无 SDK 的 DOM 验证 |
+| `cdp-console.mjs` | 抓控制台与未捕获异常(CDP 会回放 attach 之前的条目,故能诊断"已经崩掉的页面") |
+| `verify-deeplink-on-device.mjs` | 用 CDP 直连**真机 WebView**,复测深链 URL 解析行为(用来对比不同 WebView 版本) |
+| `scan-apk-exclusions.mjs` | **解包 APK** 扫描禁用字符串(编译后 web bundle + 资源表),而不是只读源码 —— 因为压缩、代码分割、资源打包才决定什么真正进了产物 |
+| `dump-prompt-assembly.ts` + `vitest.prompt-assembly.config.ts` | prompt 组装 4 CASE 证据生成器(桌面 / 移动端两种构建标志各跑一次) |
+
+### 7.3 复现两端验证的正确方法
+
+**Windows 安装/卸载残留:**
 
 ```powershell
 $ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -272,22 +596,43 @@ Compare-Object (Get-Content .tools\evidence\before.txt) (Get-Content .tools\evid
 ```
 
 静默安装/卸载:`Setup.exe /S`、`Uninstall <name>.exe /allusers /S`(需已提权的 shell,否则弹 UAC)。
-
 **改打包身份后请务必跑一遍** `verify-identity.cjs`。
+
+**安卓真机验收**(先人工点亮并解锁屏幕,原因见 6.13):
+
+```powershell
+& "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
+  -File .tools\tooling\android-acceptance.ps1 -Device 248311d1
+```
+
+**prompt 注入证据**(桌面 / 移动端各一遍,两条都要跑,见 `.tools/evidence/PROMPT-DUMP-STATUS.md`):
+
+```powershell
+$repo='C:\Users\Administrator\Desktop\work\chatbox-custom'; $node22="$repo\.tools\node22"; Set-Location $repo
+Remove-Item Env:CHATBOX_BUILD_TARGET,Env:CHATBOX_BUILD_PLATFORM -ErrorAction SilentlyContinue
+& "$node22\node.exe" "node_modules\vitest\vitest.mjs" run --config .tools/tooling/vitest.prompt-assembly.config.ts
+$env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
+& "$node22\node.exe" "node_modules\vitest\vitest.mjs" run --config .tools/tooling/vitest.prompt-assembly.config.ts
+```
+
+**工具链铁律**:用 `$repo\.tools\node22\node.exe`,**别用系统 Node 24**(`.npmrc` 里 `engine-strict=true` 会拒);**别试 `& pnpm.cmd`**(corepack 路径解析会炸),直接调 `node_modules\vitest\vitest.mjs` / `node_modules\typescript\bin\tsc` / `node_modules\@biomejs\biome\bin\biome`。
 
 ---
 
-## 7. 隐私与协作约定
+## 8. 隐私与协作约定
 
 1. **禁止读取 `%APPDATA%\xyz.chatboxapp.app`** —— 那是用户安装的正式版数据,内含其「已归档对话」与「我创建和添加的搭档」,用户明确要求不要访问
 2. **禁止读取 `C:\Users\Administrator\Desktop\work\截图\`** 之外无关的个人目录
 3. **删除非本次工作的文件前必须先征求用户同意**(用户担心存储空间)
 4. 调试请用 dev 或打包版自己的 userData 目录,不要碰正式版
 5. 用户使用中文,交流与文档用中文
+6. 仓库外有两处重要资产不要误删:`D:\work2\keystore\`(安卓发布密钥 + 凭据)与 `D:\work2`(Android SDK / JDK 21 / Gradle 缓存)
 
 ---
 
-## 8. 当前产物
+## 9. 当前产物
+
+### 9.1 Windows 安装包
 
 `artifacts/`(已 gitignore,不会进版本库):
 
@@ -301,7 +646,60 @@ SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 
 免安装版(x64)在 `release/build/win-unpacked/`;arm64 免安装版已删(安装包里仍含 arm64)。
 
-### 完整安装/卸载实测结果(已跑通,不是静态推断)
+### 9.2 安卓 APK
+
+产物在 `android/app/build/outputs/apk/` 下(被 `android/.gitignore` 排除,**不进版本库**;`release/build/` 每次打包会被清空,这两个目录不会):
+
+| | debug | release |
+|---|---|---|
+| 路径 | `android/app/build/outputs/apk/debug/app-debug.apk` | `android/app/build/outputs/apk/release/app-release.apk` |
+| 字节 | **52,644,062**(50.21 MB) | **34,024,502**(32.45 MB) |
+| 构建时间 | 2026-09-20 12:47:03 | 2026-09-20 13:27:03 |
+| **SHA256** | `9C1BBF170198C71EBB3180F83C33B6976821A0DFEF8236A49CD942A3F186690A` | `D1CE354E52D77420FF509E73A9493BA12E48F2CFD59E1CE5C2E240977DBCDCDF` |
+| 签名 | debug key(`4D:E7:24:13:…`) | **已用 release key 签名**(`F1:22:CC:56:…`,见 5.3) |
+
+**`app-release-unsigned.apk` 已经不存在了** —— 配置签名后 `assembleRelease` 直接产出 `app-release.apk`。历史上那份 unsigned 包是 46,799,448 B,`EBADD010…`,只作历史记录保留在这份文档里,磁盘上已没有。release 体积从 44.63 MB 降到 32.45 MB 的主因就是 sourcemap 清理真的生效了(见 6.17)。
+
+复核命令:
+
+```powershell
+Get-ChildItem "$repo\android\app\build\outputs\apk" -Recurse -Filter *.apk |
+  ForEach-Object { "{0}`n  {1} B  {2}" -f $_.FullName, $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+```
+
+两个包的 `aapt2 dump badging` 一致:`package: name='jfyt.chatbox.app' versionCode='1023003' versionName='1.23.3'`、`application-label:'Chatbox by JFYT'`、`minSdkVersion:'23'`、`targetSdkVersion:'35'`。
+
+### 9.3 哪些验收项**已经实测通过**
+
+| 验收项 | 结论 | 证据 |
+|---|---|---|
+| 身份交叉校验 | **8/8**(appId 与 Windows 一致、合法包名、strings/gradle/manifest 三处一致、深链 scheme 与 `deep-link.ts` 一致) | `verify-android-identity.cjs` |
+| 深链真实编译进 APK | ✅ 两条独立证据:manifest-merger 报告 + `aapt2 dump xmltree` 读出 `scheme="jfyt-chatbox"` 且同 filter 内有 `VIEW`+`DEFAULT`+`BROWSABLE` | 报告 §10.2 |
+| 身份校验脚本本身有牙 | ✅ 变异测试(抽掉 `BROWSABLE`)→ `FAIL  deep-link scheme is not routable`,`7/8 checks passed (exit 1)`;还原后 8/8、`git diff` 为空 | 报告 §10.3 |
+| **真机端到端验收(18/18)** | ✅ **exit=0,61.9 秒**:安装 → 包存在 → 启动+renderer 就绪 → 进程存活 → 前台 → 截图 → 崩溃扫描空 → 深链 4 项(scheme 已注册 / 已投递 / 未报 unhandled / **OCR 确认落在提供方设置页**) → 数据目录含 `databases/` → 卸载 → 零残留 → 复装复启 → 最终卸载 | `.tools/evidence/android-acceptance-final.log` |
+| 深链端到端 | ✅ 第 13 步 OCR 读出 `OpenAI / Gemini / Claude / DeepSeek / …` 与「设 置」—— 深链真的把应用导到了 `/settings/provider` | 同上 |
+| 网络隔离 | ✅ `chatboxai.app` 请求从 **29 次 → 0 次**,探针里 `externalHosts` 只剩第三方 `models.dev`(用户决定保留) | 报告 §3 |
+| 移动端真实 DOM | ✅ 应用完整挂载;`Chatbox AI` 字样、升级 CTA、敌意域名文本**均不存在**;设置导航里 mcp / 知识库 / 技能 / agent 模式**四项全部不存在**;提供方列表不含 Chatbox AI | 报告 §6.2 / §6.4 |
+| 文档解析器默认值 | ✅ UI 实测值 = `local`(中文显示「内置解析」),错误边界不再接管 | 报告 §6.5 |
+| APK 产物字符串审计 | ✅ 解包 1,335 个 zip 条目、扫描 594 个:命中项已逐条定性为死常量/文案/不可达;第四批改动后 `static.chatboxai.app` 与 `docs.chatboxai.app` **0 命中** | 报告 §11 / §15.1-15.2 |
+| sourcemap 清理 | ✅ 从「删 2 个、残留 391 个」变为 `deleteSourceMaps: removed 389 source map file(s)`;当前 `assets/public` 里 `.map` = 0 | 报告 §15.3 |
+| prompt 注入修复(桌面 + 移动端) | ✅ 4 个 CASE 的 `identical` 全为 `false`,OFF 分支五个注入标记全为 0;两份证据逐行 diff 仅 17 行且全部可解释 | 报告 §3.1 / `PROMPT-DUMP-STATUS.md` |
+| 类型检查 | ✅ `pnpm run check` exit 0 | — |
+| 全量测试零新增失败 | ✅ 失败集合与基线逐条一致(见 6.1) | `full-suite-final.log` |
+
+**release 包的验收程度比 debug 包浅,如实说明**:签好名的 release APK 已**在真机上安装并启动成功** —— 先卸载 debug 包(两者签名密钥不同,不能覆盖安装),`adb install` 返回 `Success`,`pidof` 拿到 6794 且处于前台,`dumpsys package` 里确认深链 scheme 为 `jfyt-chatbox`。
+
+但**18/18 那轮完整验收跑的是 debug 包**,release 包**没有**跑过 `android-acceptance.ps1`,所以「发深链后 UI 落到提供方页」与「卸载零残留」这两项在 release 包上**未实测**。发布前请对它本身跑一次:
+
+```powershell
+& "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" `
+  -File .tools\tooling\android-acceptance.ps1 -Device <serial> `
+  -Apk android\app\build\outputs\apk\release\app-release.apk
+```
+
+两个前提:先**人工点亮并解锁屏幕**(见 6.13),并且由于 release 与 debug 签名不同,**安装前要先卸载另一个**。
+
+### 9.4 Windows 完整安装/卸载实测结果(已跑通,不是静态推断)
 
 | 环节 | 结果 |
 |---|---|
@@ -323,10 +721,15 @@ SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
 
 ---
 
-## 9. 待办
+## 10. 待办
 
 | # | 事项 | 说明 |
 |---|---|---|
-| 1 | 窗口标题与图标仍是官方的 | `src/renderer/index.html` 的 `<title>Chatbox</title>`、启动闪屏 logo、`assets/icon.*`。用户明确表示**暂不换图标** |
-| 2 | 安装包**未签名** | 需设 `SM_API_KEY` + `SM_KEYPAIR_NAME`(SSL.com eSigner);钩子 `custom_win_sign.js` 已就位。未签名时 Windows SmartScreen 会拦截提示 |
-| 3 | 发布渠道仍是占位 | `electron-builder.yml` 的 `publish` 指向 `example.invalid`,要分发前需改成自己的更新源并重新启用 `app-updater` |
+| 1 | Windows 安装包**未签名** | 需设 `SM_API_KEY` + `SM_KEYPAIR_NAME`(SSL.com eSigner);钩子 `custom_win_sign.js` 已就位。未签名时 Windows SmartScreen 会拦截提示 |
+| 2 | 提交前先 `git status --porcelain` 确认密钥不在列表里 | `android/keystore.properties` 靠 `.gitignore` 挡着,但它一旦被误提交,泄露的是这个 `applicationId` 的签名密钥。**别顺手 `git add -A` / `git add -f`** —— 逐条列文件名,或先看一眼 status 输出 |
+| 3 | **签好名的 release APK 未跑完整验收** | 它已在真机上**安装并启动成功**(见 9.3),但 18/18 那轮跑的是 debug 包;release 包的「深链落到提供方页」「卸载零残留」两项待补,命令见 9.3 |
+| 4 | 安卓端窗口标题与图标仍是 Capacitor 生成的默认图 | `android/app/src/main/res/mipmap-*` / `drawable*/splash.png` 是 `cap add android` 生成的默认图标。用户此前对 Windows 图标明确表示**暂不换**,安卓端同此 |
+| 5 | `models.dev/api.json` | 目前**唯一**残留的外部请求(第三方开源模型目录,提供模型选择器的补全信息)。用户已拍板**保留** —— 断掉不影响聊天 |
+| 6 | `DocumentSaver` 只在单台设备验过 | 真机端到端**已实测通过**(见 6.15 与报告 §15.5):200,045 字节的导出文件与源文件 SHA256 逐字节一致,取消路径的 `SAVE_CANCELED` 契约也验过。未覆盖的是**其它 ROM** 的 DocumentsUI 变体,以及 Debug 之外构建类型的回归 |
+| 7 | 安卓端被断掉的三个旧联网行为 | `useVersion` 的版本检查、`RemoteDialogWindow` 的远程弹窗、`useCopilots` 的搭档列表现在都在**数据层早返回**(调用点与 UI 都还在)。要恢复只需删掉那一行 early return,逐条位置见报告 §3 |
+| 8 | 发布渠道仍是占位 | `electron-builder.yml` 的 `publish` 指向 `example.invalid`,要分发前需改成自己的更新源并重新启用 `app-updater` |
