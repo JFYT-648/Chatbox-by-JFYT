@@ -7,17 +7,17 @@
 
 | 章 | 内容 | 什么时候读 |
 |---|---|---|
-| 1 | **已知陷阱 25 条**(编号 `P.1` – `P.25`) | 动手前扫一遍;出怪事时按症状搜 |
+| 1 | **已知陷阱 26 条**(编号 `P.1` – `P.26`) | 动手前扫一遍;出怪事时按症状搜 |
 | 2 | 验证方法与工具(脚本清单 + 复现步骤) | 要出证据、要验收的时候 |
 | 3 | 产物明细(SHA256、签名指纹、已实测通过的清单) | 交付、核对哈希时 |
 | 4 | 待办 | 接手时看还剩什么 |
 
-> ⚠️ 陷阱编号 `P.n` 与历史版本 `6.n` 的对应关系只对 `P.1` – `P.24` 成立(那 24 条原先放在上篇第 6 章)。旧笔记里出现「见 6.13」一律等价于「见 P.13」;`P.25` 是后加的,没有历史编号。
+> ⚠️ 陷阱编号 `P.n` 与历史版本 `6.n` 的对应关系只对 `P.1` – `P.24` 成立(那 24 条原先放在上篇第 6 章)。旧笔记里出现「见 6.13」一律等价于「见 P.13」;`P.25` / `P.26` 是后加的,没有历史编号。
 > ⚠️ `P.22` – `P.24` 是安卓修复那轮新加的,讲的是三条**"页面上看起来完全正常、只是某处静默失效"**的缺陷,建议先读这三条。
 
 ---
 
-## 1. 已知陷阱(25 条)
+## 1. 已知陷阱(26 条)
 
 ### P.1 有 11 个测试失败 —— 那是**基线**,别去修
 
@@ -392,6 +392,38 @@ if ($code -ne 0) { "TSC FAILED ($code)"; exit 1 }
 
 ---
 
+### P.26 用探针观测应用内部状态的两个陷阱 —— 都会给出**确定的错误结论**
+
+验「完整提示词」功能时,我连续两次被自己的探针骗了,两次都得出"功能没生效"的结论,而功能其实是好的。
+
+**陷阱一:动态 import 的模块 URL 不对 → 你拿到的是另一个模块实例**
+
+vite dev 的模块 URL 以 **renderer root** 为根(`/@fs/<绝对路径>` 也可以);写成 `/src/renderer/...` 是 404。更阴的是:`/@fs/...` **能加载成功**,但那条 URL 与内部解析出的模块 id 不同 → vite 给出**第二个模块实例**。于是探针读到的是一个全新的空 store:
+
+```js
+const mod = await import('/@fs/C:/.../src/renderer/stores/promptPreviewStore.ts')
+mod.usePromptPreviewStore.getState().bySessionId // → {} —— 看起来"什么都没记录"
+```
+
+应用真正在用的那个实例里其实有数据。**判据:探针读到的状态与应用自身表现不一致时,先怀疑"这是不是一个实例"**,别急着怀疑被测代码。可靠的替代判据是**从 UI 反推**(按钮 disabled 与否、菜单项是否可点),或者让代码自己打印日志(见陷阱二)。
+
+**陷阱二:异步链路有延迟,等太短就是假失败**
+
+新对话页发送后,记录要等生成准备(`prepareAgentGenerationHarness`)跑完才写入。我**等 6 秒**看到按钮还是灰的,就下了"这条路径没记录"的结论;再等 8 秒,日志出现了、按钮也亮了。同一件事,"等 6 秒"和"等 14 秒"给出相反结论。
+
+**可靠做法**:给关键链路留一条**应用自己打的日志**,再用 `cdp-console.mjs` 抓。`promptPreviewStore.record` 里的那行就是为此加的:
+
+```powershell
+& "$node22\node.exe" .tools\tooling\cdp-console.mjs 2>&1 | Select-String 'prompt-preview'
+# [debug] [prompt-preview] recorded 2 system segment(s) + 0 reminder(s) for session 5c8320a4-…
+```
+
+它一条就同时回答了"有没有记录""记在哪个 key 上",比任何外部探针都直接。注意 `cdp-console.mjs` 会**回放 attach 之前的条目** —— 只看本次操作就先 `location.reload()` 清一次。
+
+**教训(与 P.19 / P.21 同一条线)**:越临时的观测手段越没人审。当探针告诉你"功能没生效"时,先花一分钟证明**探针能看到真相** —— 拿一个已知必然会出现的信号(刚发出去的消息、必然存在的元素)校准它,再下结论。
+
+---
+
 ## 2. 验证方法与工具
 
 `.tools/tooling/` 下的脚本都是可复用的,不依赖本次会话:
@@ -480,6 +512,32 @@ $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
 2. **设置页右上角那个 `×` 是关设置弹层的**,不是窗口按钮。要先 `location.hash = '#/'` 回到聊天页,`.controls` 里的三个按钮才是窗口控制(最小化 / 最大化 / 关闭)
 3. **表达式用 `--file` 传**:`cdp-eval.mjs` 注释里 "avoids every layer of shell quoting" 是实测结论 —— 内联表达式会被 shell 咬坏,报 `SyntaxError: Invalid or unexpected token`
 
+### 2.5 在应用里做端到端操作(填表 / 发送 / 抓日志)
+
+比截图更硬的证据是"真的点下去、真的发出请求"。这一轮验「完整提示词」用的手法都可复用:
+
+```powershell
+& "$node22\pnpm.cmd" run start:cdp                                    # 带 CDP 端口启动
+& "$node22\node.exe" .tools\tooling\cdp-eval.mjs --file <表达式文件> --viewport 1280x900
+& "$node22\node.exe" .tools\tooling\cdp-eval.mjs --shot <out.png> --viewport 1280x900
+& "$node22\node.exe" .tools\tooling\cdp-console.mjs                   # 抓控制台(含 attach 前的回放)
+```
+
+**往 React 受控输入框里填值**:必须用原生 setter + `input` 事件,否则 React 的 value tracker 会吞掉 `onChange`(值进了 DOM、state 没变):
+
+```js
+const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
+setter.call(el, 'text')
+el.dispatchEvent(new Event('input', { bubbles: true }))
+```
+
+**四个坑**:
+
+1. **别按 placeholder 找字段**:页面上第一个 `textarea` 往往不是你要的那个(聊天输入框、搜索框都在)。用 `<label for=...>` 关联定位,或取到候选后核对 tag/属性 —— 我按"placeholder 不等于描述"筛,结果选中的是页面第一个 textarea,标题填上了、正文是空的。
+2. **`el.click()` 不一定触发提交**:实测点 `[data-testid=message-send]` 毫无反应,而在输入框里派发 `keydown Enter` 有效(`dispatchEvent` 返回 `defaultPrevented: true` 就说明应用接管了这个事件)。
+3. **点卡片要先往上找可点击祖先**:`--click` 只匹配 `button,a,[role=button]`,搭档卡片是 `div`(靠 `cursor: pointer` 表达可点),得自己沿 `parentElement` 往上找。
+4. **没有可用模型时消息根本发不出去**:dev 环境若没配任何 provider,模型选择器显示「没有可用的合格模型」,发送被直接拦住 —— 提示词组装压根不会跑。要端到端验会话侧得先有模型(临时塞个假 provider 也行:请求会 401,但 `prepare` 已经跑完、记录已经写入)。
+
 **工具链铁律**:用 `$repo\.tools\node22\node.exe`,**别用系统 Node 24**(`.npmrc` 里 `engine-strict=true` 会拒);**别试 `& pnpm.cmd`**(corepack 路径解析会炸),直接调 `node_modules\vitest\vitest.mjs` / `node_modules\typescript\bin\tsc` / `node_modules\@biomejs\biome\bin\biome`。
 
 ---
@@ -492,12 +550,14 @@ $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
 
 | 文件 | 说明 |
 |---|---|
-| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,245,077,866 B(233.7 MB) |
+| `Chatbox_by_JFYT-1.23.3-Setup.exe` | 安装包,**同时含 x64 与 arm64**,245,106,189 B(233.7 MB) |
 | `...Setup.exe.blockmap` | 增量更新用 |
 | `alpha.yml` | electron-builder 更新元数据 |
 | `README.md` | 该目录的说明 |
 
-SHA256:`8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564`
+SHA256:`BBAEE55F7C7EEC453BAE5B1F4ADBB1D482F2BD2F83DB93F58D72AD8F27802566`
+
+> 📌 **这一版包含两个 Windows 端定制**:`51d1cf38` 的 `quitOnClose`(点叉号退出应用)与「完整提示词」预览面板。上一版是 245,077,866 B / `8C9D541EEB2E283160D04D91F743FB5559E70E0E93CEA120C0F0E9C26A61C564` —— **已被覆盖**,`artifacts/` 里现在只有新版。
 
 免安装版(x64)在 `release/build/win-unpacked/`;arm64 免安装版已删(安装包里仍含 arm64)。
 
@@ -639,4 +699,4 @@ ACCEPTANCE PASSED - all steps succeeded
 | 10 | APK 签名**缺 v3**(只有 v1+v2) | 实测 `v3/v3.1/v4=false`。对 `minSdk 23` 覆盖完整,但**没有签名密钥轮换能力**。若将来要启用 v3,在 `android/app/build.gradle` 的 `signingConfigs` 里开 `enableV3Signing true` 并重签 —— 注意已安装用户仍靠同一密钥,换密钥必须换 `applicationId` |
 | 11 | `assets/public/stats.html` 占 **8.0 MB**(约 20%) | 构建统计页被打进了产物(它是上一版里 `mobile_safe_area` 字符串的唯一命中处)。不参与运行(入口不引用它),纯体积浪费。要清就在 `mobile:sync:android` 之后删掉它再 `cap sync`,或查是哪一步生成的 |
 | 12 | release APK 同时带 4 种 ABI(`arm64-v8a/armeabi-v7a/x86/x86_64`) | `aapt2 dump badging` 的 `native-code` 实测。含模拟器 ABI,体积有优化空间。非缺陷,分发给真机用户时可考虑只留前两种 |
-| 13 | **`quitOnClose` 改动还没进安装包**(打包被用户主动推迟) | `artifacts/Chatbox_by_JFYT-1.23.3-Setup.exe` 仍是 `8C9D541E…`(第 3.1 章那个哈希),**不含**这个开关;`51d1cf38` 目前只在 dev 里验过。要交付得重新 `pnpm package`,并同步更新第 3.1 章的 SHA256 与字节数 |
+| 13 | ~~`quitOnClose` 改动还没进安装包~~ **已打包** | 重新 `pnpm package` 后的产物是 `BBAEE55F…` / 245,106,189 B(见 3.1),里面同时含 `51d1cf38`(关闭按钮)与「完整提示词」预览。这一条留着是为了记住一件事:**功能在 dev 里验过 ≠ 用户拿到的安装包里有它** —— 交付前对一下 3.1 章的哈希与字节数 |

@@ -27,9 +27,9 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 | 文档 | 内容 | 什么时候读 |
 |---|---|---|
 | **本文(上篇)** | 这是什么(1)、环境与工具链(2)、命令速查(3)、两端改了什么(4–5)、**陷阱索引**(6)、隐私与协作约定(7)、产物速记(8) | **先读这篇**,建立全局认识 |
-| [`AGENTS(下).md`](AGENTS(%E4%B8%8B).md) | **已知陷阱 25 条**(`P.1` – `P.25`)、验证方法与工具、产物明细、待办 | 动手前、踩坑时、要证据时 |
+| [`AGENTS(下).md`](AGENTS(%E4%B8%8B).md) | **已知陷阱 26 条**(`P.1` – `P.26`)、验证方法与工具、产物明细、待办 | 动手前、踩坑时、要证据时 |
 
-> 📌 **踩坑之前先查「下」篇。** 那 25 条每一条都有根因与实测数据,几乎都不是"注意一下"级别的提醒 —— 其中好几条属于"页面上看起来完全正常,只是某处静默失效"(见 6.1 的三条摘要)。
+> 📌 **踩坑之前先查「下」篇。** 那 26 条每一条都有根因与实测数据,几乎都不是"注意一下"级别的提醒 —— 其中好几条属于"页面上看起来完全正常,只是某处静默失效"(见 6.1 的三条摘要)。
 
 ---
 
@@ -67,6 +67,7 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 | 安卓专项(头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..c27042c6` | 6 | 15 个文件,+369 / −100 |
 | 安卓三修 + 文档(安全区/键盘/返回键、产物验收、本次这份文档的拆分) | `c27042c6..ef441b72` | 9 | 见下方命令 |
 | Windows 端 `quitOnClose` 关闭按钮行为 + 文档(见 4 章的 `51d1cf38`) | `ef441b72..74704833` | 2 | 21 个文件,+317 / −11 |
+| Windows 端「完整提示词」预览(见 4 章的 `8437a7a9`)+ 文档 | `74704833..8437a7a9` | 1 | 19 个文件,+909 / −33 |
 
 > ⚠️ **区间终点不要写 `HEAD`。** 上面几行钉的是具体提交,所以它们是**历史陈述**、永远成立;写成 `HEAD` 的话,你每加一个提交,这些行描述的就不再是它们原本说的那段了(这张表第一次出现时就踩过:安卓那行一度把本轮的 Windows 提交也算进去了)。要加新阶段就**追加一行**,不要回头改上面的数。
 
@@ -260,6 +261,50 @@ Set-Location $repo
 
 两条日志互为对照,判据"有牙":`window: close requested - quitting the app (quitOnClose is on)` / `ensureQuitOnClose: close button hides to tray`。
 
+### `8437a7a9` 提示词预览(「完整提示词」面板)
+
+**要解决的问题**:用户想知道"我这一轮到底给模型发了什么" —— 尤其是 system 里被注入了哪些东西(搭档提示词、Soul、记忆、工具指令、运行时元数据)。只看搭档设置里那段 persona 是看不到全貌的。
+
+**两处入口、两种数据源(这是全部设计的关键)**:
+
+| 入口 | 数据源 | 复制 |
+|---|---|---|
+| 会话里(桌面工具栏按钮 / 移动端「对话设置」菜单项) | `promptPreviewStore` 里**最近一次真实生成时记录下来的那一份** | ✅ 复制的是纯 system 字节 |
+| 「我的搭档」详情弹窗 | 按当前设置**预演**(复用同一批纯函数,但没有会话上下文) | ❌ 预演含占位文本,复制出去会冒充真实提示词 |
+
+**核心约定:段数组是单一实现。** `src/shared/prompt-segments.ts` 定义 `PromptSegment`;所有组装函数一律改成「构造段 → `joinPromptSegments(...)`」,原函数就变成 `join(段)`。不变量:
+
+```
+joinPromptSegments(segments) === 真正发出去的字节
+```
+
+agent 模式下它等于 `systemPrompt`;chat 模式下等于**注入后那条 system 消息的完整文本**(含搭档提示词)。**绝不要为了预览另拼一份近似文本** —— 那正是"两处逻辑迟早分叉、而且分叉不报错"的老问题。
+
+| 位置 | 作用 |
+|---|---|
+| `src/shared/prompt-segments.ts` | **新增**:段类型、`joinPromptSegments`、`mergeAdjacentPromptSegments` |
+| `src/shared/agent-persona/prompt.ts` | `buildSoulSegments` / `buildAgentPersonaSegments`;搭档 overlay 单独成段 |
+| `src/renderer/packages/model-calls/message-utils.ts` | `buildModelSystemPromptSegments` / `withSessionSystemMessageSegments` |
+| `src/renderer/stores/session/agent-harness.ts` | 组装时产出 `systemPromptSegments` + `timeReminderSegments` 并返回 |
+| `src/renderer/adapters/CurrentGenerationService.ts` | 在**唯一的生产入口**把段记进 store |
+| `src/renderer/stores/promptPreviewStore.ts` | 内存 store(按会话 id),带一行诊断日志 |
+| `src/renderer/modals/PromptPreview.tsx` + `src/renderer/components/prompt-preview/` | 预览弹窗与两个入口的打开逻辑 |
+
+**四个必须知道的坑**:
+
+1. **`sessionId="new"`**:新对话页的 InputBox 拿的是草稿态 id(`routes/index.tsx` 里写死的 `"new"`),而记录用的是持久化后的真实 id —— 所以**发送后要等生成准备跑完**按钮才变亮。实测可能几秒,别用"等 6 秒还没亮"下结论(见「下」篇 P.26)。灰态 tooltip 已写明原因。
+2. **记录只在本次运行内**(内存 store):重启后要再发一条消息才有新记录,弹窗底部写明了。
+3. **搭档页做不到逐字节**:那里没有模型实例、没有会话冻结快照、没有那一轮的工具集,所以工具指令段是**占位说明**,并且**不提供复制**。文案上它是"预演"而不是"完整提示词"。
+4. **`agentMode` 是会话级字段**(在 `SessionSettings` 里,全局 `Settings` 里**没有**)—— 新会话默认等价于 `off`,所以搭档页按 chat 模式预演;agent 模式下落点不同(搭档提示词进 Soul overlay),脚注里说明了。
+
+**验收判据**:
+
+| 检查 | 判据 |
+|---|---|
+| 组装字节没变 | 改动前后各跑一次 `.tools/tooling/dump-prompt-assembly.ts`,桌面/移动两种标志**各 1223 行对照、0 差异**(只差 dump 自己的运行时刻) |
+| 段与真实字节一致 | `src/renderer/packages/model-calls/prompt-segments.test.ts`,判据用 `injectModelSystemPrompt` 的**真实输出**,不是手算的期望串 |
+| 端到端三条路径 | 新对话页发送(记录 key = 新会话 id)/ 会话内点开(显示模型、模式、工具数 + 真实工具指令)/ 搭档页预演(占位段 + 无复制按钮)。截图 `.tools/evidence/shots/pp-*.png` |
+
 ### 安卓阶段(`e7604e38` → `ef441b72`)改动一览
 
 | 提交 | 改了什么 |
@@ -405,7 +450,7 @@ Set-Location "$repo\android"
 
 ## 6. 已知陷阱
 
-**25 条已经搬到单独一份文档:[AGENTS(下).md](AGENTS(%E4%B8%8B).md) → `P.1` – `P.25`。**
+**26 条已经搬到单独一份文档:[AGENTS(下).md](AGENTS(%E4%B8%8B).md) → `P.1` – `P.26`。**
 
 下面是最容易被忽略的六条,先看这几条能省掉最多时间:
 
@@ -418,7 +463,7 @@ Set-Location "$repo\android"
 | **P.21** | 一条判据有两种坏法:**永远失败**(假失败)和**永远通过**(假通过,更危险) |
 | **P.22–P.24** | 三条"静默失效"型缺陷:安全区变量从未被填、键盘不 resize 视口、返回键被原生历史回退吃掉 |
 
-> 完整的 25 条全部在「下」篇;`P.1` – `P.24` 与历史版本的 `6.n` 一一对应,后加的 `P.25` 没有历史编号。
+> 完整的 26 条全部在「下」篇;`P.1` – `P.24` 与历史版本的 `6.n` 一一对应,后加的 `P.25` / `P.26` 没有历史编号。
 
 ### 6.1 三条最贵的「静默失效」(P.22 – P.24 摘要)
 
