@@ -65,14 +65,17 @@ $repo = 'C:\Users\Administrator\Desktop\work\chatbox-custom'
 |---|---|---|---|
 | Windows/Electron(含安卓平台工程与深链解析修复) | `0cf406cb..3385df89` | 11 | 152 个文件,+3041 / −4750 |
 | 安卓专项(头像、Setup guide、sourcemap、解析器崩溃、深链修复后的收尾、release 签名) | `3385df89..c27042c6` | 6 | 15 个文件,+369 / −100 |
-| 安卓三修 + 文档(安全区/键盘/返回键、产物验收、本次这份文档的拆分) | `c27042c6..HEAD` | 9 | 见下方命令 |
+| 安卓三修 + 文档(安全区/键盘/返回键、产物验收、本次这份文档的拆分) | `c27042c6..ef441b72` | 9 | 见下方命令 |
+| Windows 端 `quitOnClose` 关闭按钮行为 + 文档(见 4 章的 `51d1cf38`) | `ef441b72..74704833` | 2 | 21 个文件,+317 / −11 |
 
-最后两行几乎只动文档,**不改代码逻辑**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在多个阶段各改过一次),**不能直接相加**。
+> ⚠️ **区间终点不要写 `HEAD`。** 上面几行钉的是具体提交,所以它们是**历史陈述**、永远成立;写成 `HEAD` 的话,你每加一个提交,这些行描述的就不再是它们原本说的那段了(这张表第一次出现时就踩过:安卓那行一度把本轮的 Windows 提交也算进去了)。要加新阶段就**追加一行**,不要回头改上面的数。
+
+安卓那两行几乎只动文档,**不改代码逻辑**;各行的改动量按区间独立统计、彼此之间有文件重叠(例如 `AGENTS.md` 在多个阶段各改过一次),**不能直接相加**。
 
 **`3385df89` 是安卓阶段的第一条实质提交**(`fix: route deep links by parsing host and path instead of URL.hostname`),`android/` 工程本身在 `e7604e38` 加入。要单独看安卓改了什么:
 
 ```powershell
-& $git -C $repo log --oneline 3385df89..HEAD
+& $git -C $repo log --oneline 3385df89..ef441b72
 ```
 
 **定制目标(按优先级):**
@@ -257,7 +260,7 @@ Set-Location $repo
 
 两条日志互为对照,判据"有牙":`window: close requested - quitting the app (quitOnClose is on)` / `ensureQuitOnClose: close button hides to tray`。
 
-### 安卓阶段(`e7604e38` → `HEAD`)改动一览
+### 安卓阶段(`e7604e38` → `ef441b72`)改动一览
 
 | 提交 | 改了什么 |
 |---|---|
