@@ -27,9 +27,9 @@ $git = 'C:\Program Files\Git\cmd\git.exe'; $repo = 'C:\Users\Administrator\Deskt
 | 文档 | 内容 | 什么时候读 |
 |---|---|---|
 | **本文(上篇)** | 这是什么(1)、环境与工具链(2)、命令速查(3)、两端改了什么(4–5)、**陷阱索引**(6)、隐私与协作约定(7)、产物速记(8) | **先读这篇**,建立全局认识 |
-| [`AGENTS(下).md`](AGENTS(%E4%B8%8B).md) | **已知陷阱 24 条**(`P.1` – `P.24`)、验证方法与工具、产物明细、待办 | 动手前、踩坑时、要证据时 |
+| [`AGENTS(下).md`](AGENTS(%E4%B8%8B).md) | **已知陷阱 25 条**(`P.1` – `P.25`)、验证方法与工具、产物明细、待办 | 动手前、踩坑时、要证据时 |
 
-> 📌 **踩坑之前先查「下」篇。** 那 24 条每一条都有根因与实测数据,几乎都不是"注意一下"级别的提醒 —— 其中好几条属于"页面上看起来完全正常,只是某处静默失效"(见 6.1 的三条摘要)。
+> 📌 **踩坑之前先查「下」篇。** 那 25 条每一条都有根因与实测数据,几乎都不是"注意一下"级别的提醒 —— 其中好几条属于"页面上看起来完全正常,只是某处静默失效"(见 6.1 的三条摘要)。
 
 ---
 
@@ -218,6 +218,45 @@ Set-Location $repo
 - 恢复 `custom_win_sign.js`(见「下」篇 P.2)
 - 抹平 `release/app/package-lock.json` 版本号
 
+### `51d1cf38` 关闭按钮行为(新增 `quitOnClose` 开关)
+
+**症状**:点窗口右上角的叉号,应用不退出,而是"转至托盘继续运行"。
+
+**根因是两处叠加,而且都不是 bug、是上游的默认设计**:
+
+1. `main.ts` 的 `window-all-closed` 是**空实现**(`app.quit()` 那行被注释掉了)→ 窗口全关也不退出
+2. 托盘图标一直存在(`ensureTray()` 在 `whenReady` 里无条件调用)→ 于是进程活着,点叉号只是"窗口没了"
+
+所以窗口其实是**真的被销毁了**(`closed` → `mainWindow = null`),只是进程不退;托盘双击能重建窗口。查这一条时别被"窗口还在"的说法带偏 —— 先确认是 `hide()` 还是 `close()`。
+
+**改法**:新增设置项 `quitOnClose`,默认 **`true`** = 点叉号退出应用;设为 `false` 就是上游行为(只关窗口、留在托盘)。
+
+| 位置 | 作用 |
+|---|---|
+| `packages/chatbox-core/.../settings-schema.ts` | `quitOnClose: z.boolean().default(true)` |
+| `packages/chatbox-core/.../settings-defaults.ts` | `createDefaultSettings()` 里的显式默认值 |
+| `src/main/window-close-behavior.ts` | **新增**:主进程兜底默认值 + 判定逻辑(不 import electron/store,所以可单测) |
+| `src/main/main.ts` | `close` 事件里补上"要不要退"的决定 + `ensureQuitOnClose` IPC + `isQuitting` 标志 |
+| `src/renderer/adapters/RendererSettingsEffects.ts` | 开关变化 → 推给主进程(照 `autoLaunch` 那套) |
+| `src/renderer/routes/settings/general.tsx` | 桌面端的「关闭窗口时退出应用」开关 |
+
+**三条必须一起记住的连线**:
+
+- **默认值有三处**(schema / `createDefaultSettings` / 主进程兜底)。主进程读的是 electron-store 里的**原始 JSON**,老配置没有这个键 → 拿到 `undefined` → 只能靠兜底。**任何一处漂移都不会报错**,只会让设置页显示的状态与实际行为不一致。`src/main/window-close-behavior.test.ts` 断言这三处一致。
+- **不能只读持久化值**:`StoreStorage.setItem` 有 **500ms 防抖**,用户刚拨完开关就点叉号时落盘值还是旧的。所以主进程**优先用渲染层推来的即时值**(`WindowCloseBehavior.pushed`),持久化值只作首次兜底。
+- **`isQuitting` 标志**:退出流程会再关一次窗口,没有它就会在 `close` 里重入 `app.quit()`。
+
+**平台范围**:桌面端。安卓端**不受影响**(设置项在移动端不渲染,`mobile_platform.ensureQuitOnClose` 是空实现)。对 **Alt+F4** 同样生效 —— 它与叉号走同一条 `close` 路径。
+
+**验收判据(dev 实测,截图 `.tools/evidence/shots/quitonclose-switch.png`)**:
+
+| 用例 | 操作 | 判据 |
+|---|---|---|
+| 开关 ON | CDP 点 `WindowControls` 里**真实的 `×`** | `Get-Process electron` 归零 + CDP 端口关闭(实测 5 进程 0.7 s 内全退) |
+| 开关 OFF | UI 拨到 OFF → 点 `×` | **窗口真的销毁**(CDP page target 1→0)但**进程存活**(5→3) |
+
+两条日志互为对照,判据"有牙":`window: close requested - quitting the app (quitOnClose is on)` / `ensureQuitOnClose: close button hides to tray`。
+
 ### 安卓阶段(`e7604e38` → `HEAD`)改动一览
 
 | 提交 | 改了什么 |
@@ -363,7 +402,7 @@ Set-Location "$repo\android"
 
 ## 6. 已知陷阱
 
-**24 条已经搬到单独一份文档:[AGENTS(下).md](AGENTS(%E4%B8%8B).md) → `P.1` – `P.24`。**
+**25 条已经搬到单独一份文档:[AGENTS(下).md](AGENTS(%E4%B8%8B).md) → `P.1` – `P.25`。**
 
 下面是最容易被忽略的六条,先看这几条能省掉最多时间:
 
@@ -376,7 +415,7 @@ Set-Location "$repo\android"
 | **P.21** | 一条判据有两种坏法:**永远失败**(假失败)和**永远通过**(假通过,更危险) |
 | **P.22–P.24** | 三条"静默失效"型缺陷:安全区变量从未被填、键盘不 resize 视口、返回键被原生历史回退吃掉 |
 
-> 完整的 24 条全部在「下」篇,编号一一对应(`P.n` = 历史版本的 `6.n`)。
+> 完整的 25 条全部在「下」篇;`P.1` – `P.24` 与历史版本的 `6.n` 一一对应,后加的 `P.25` 没有历史编号。
 
 ### 6.1 三条最贵的「静默失效」(P.22 – P.24 摘要)
 

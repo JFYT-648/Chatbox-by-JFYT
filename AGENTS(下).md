@@ -7,17 +7,17 @@
 
 | 章 | 内容 | 什么时候读 |
 |---|---|---|
-| 1 | **已知陷阱 24 条**(编号 `P.1` – `P.24`) | 动手前扫一遍;出怪事时按症状搜 |
+| 1 | **已知陷阱 25 条**(编号 `P.1` – `P.25`) | 动手前扫一遍;出怪事时按症状搜 |
 | 2 | 验证方法与工具(脚本清单 + 复现步骤) | 要出证据、要验收的时候 |
 | 3 | 产物明细(SHA256、签名指纹、已实测通过的清单) | 交付、核对哈希时 |
 | 4 | 待办 | 接手时看还剩什么 |
 
-> ⚠️ 陷阱编号 `P.n` 与历史版本的 `6.n` **一一对应**(24 条原先放在上篇第 6 章)。旧笔记里出现「见 6.13」一律等价于「见 P.13」。
-> ⚠️ `P.22` – `P.24` 是本轮安卓修复新加的,讲的是三条**"页面上看起来完全正常、只是某处静默失效"**的缺陷,建议先读这三条。
+> ⚠️ 陷阱编号 `P.n` 与历史版本 `6.n` 的对应关系只对 `P.1` – `P.24` 成立(那 24 条原先放在上篇第 6 章)。旧笔记里出现「见 6.13」一律等价于「见 P.13」;`P.25` 是后加的,没有历史编号。
+> ⚠️ `P.22` – `P.24` 是安卓修复那轮新加的,讲的是三条**"页面上看起来完全正常、只是某处静默失效"**的缺陷,建议先读这三条。
 
 ---
 
-## 1. 已知陷阱(24 条)
+## 1. 已知陷阱(25 条)
 
 ### P.1 有 11 个测试失败 —— 那是**基线**,别去修
 
@@ -357,6 +357,41 @@ window.innerHeight = 904        ← 与键盘前完全一样
 
 ---
 
+### P.25 临时拼的判据也会"永远通过" —— `$LASTEXITCODE` 被后一行输出吃掉
+
+**症状**:改完代码跑类型检查,输出里明明有一堆 `error TS2345`,但我这一轮的结论是"tsc 通过"。差一点把一个带类型错误的改动当成干净的。
+
+**根因**:我为图省事写成
+
+```powershell
+& "$node22\node.exe" ...\typescript\bin\tsc --noEmit
+"TSC_EXIT=$LASTEXITCODE"     # ← 这是一行普通输出，不是命令
+```
+
+`$LASTEXITCODE` 取到的确实是 tsc 的 `2`(输出里就印着 `TSC_EXIT=2`),但**整个 pwsh 进程的退出码变成了 0**,因为我最后执行的语句是字符串输出。而我看的是 harness 报的 `[exit code: 0]`、没细看输出里那个数字 —— 于是"检查通过"这个结论**完全来自一个被自己覆盖掉的信号**。
+
+真实错误是接口加方法后 mock 没跟上:
+
+```
+src/renderer/app/createRendererApplication.test.ts(165,53): error TS2345:
+  Property 'ensureQuitOnClose' is missing in type '{ ensureShortcutConfig: ...; }'
+```
+
+修法是给 `RendererSettingsEffectsHost` 加方法后,把**所有** mock 一起补齐(`createRendererApplication.test.ts`、`settingsStore.persist.test.ts`)。
+
+**判据**:退出码先存进变量,再做任何输出。
+
+```powershell
+& "$node22\node.exe" ...\typescript\bin\tsc --noEmit
+$code = $LASTEXITCODE          # 先存起来
+if ($code -ne 0) { "TSC FAILED ($code)"; exit 1 }
+"TSC OK"
+```
+
+**通用教训**:这是 P.21 的另一个实例,只不过这次"永远通过"的判据**不是仓库里的脚本,而是我自己临时拼的一行命令**。越临时的判据越没人审 —— 而它偏偏常常是你唯一会看的那个信号。所以:一条命令里只要既跑检查、又打印别的东西,退出码就必须**先存进变量**;看到 `[exit code: 0]` 时,也要确认那个 0 确实来自检查本身。
+
+---
+
 ## 2. 验证方法与工具
 
 `.tools/tooling/` 下的脚本都是可复用的,不依赖本次会话:
@@ -421,6 +456,29 @@ Remove-Item Env:CHATBOX_BUILD_TARGET,Env:CHATBOX_BUILD_PLATFORM -ErrorAction Sil
 $env:CHATBOX_BUILD_TARGET='mobile_app'; $env:CHATBOX_BUILD_PLATFORM='android'
 & "$node22\node.exe" "node_modules\vitest\vitest.mjs" run --config .tools/tooling/vitest.prompt-assembly.config.ts
 ```
+
+### 2.4 窗口关闭行为(叉号 / Alt+F4)怎么验
+
+`quitOnClose` 这种"点叉号到底退不退"的行为只能跑起来验,而且**两种设置各验一遍**才说明判据有牙:
+
+```powershell
+# 1) 带 CDP 端口启动 dev（package.json 里已有现成 script：start:cdp）
+& "$node22\pnpm.cmd" run start:cdp
+
+# 2) 点 WindowControls 里真实的「×」（表达式用 --file 传，见下面第 3 条）
+& "$node22\node.exe" .tools\tooling\cdp-eval.mjs --file <点关闭按钮的表达式> --viewport 1280x900
+
+# 3) 两条判据合起来才分得清"退出"和"只是隐藏"
+@(Get-Process electron -ErrorAction SilentlyContinue).Count        # 退出 = 0；转托盘 = 仍 > 0（实测 5 → 3）
+((Invoke-WebRequest http://127.0.0.1:9333/json -UseBasicParsing).Content | ConvertFrom-Json |
+  Where-Object { $_.type -eq 'page' }).Count                       # 转托盘时 = 0：窗口是真销毁，不是 hide()
+```
+
+三个坑,重走会各浪费十几分钟:
+
+1. **设置页是 hash 路由**(`#/settings`)。`history.pushState` + `dispatchEvent(new PopStateEvent('popstate'))` 会让 URL 变、**页面不动** —— 必须用 `cdp-eval.mjs --click "设置"` 走真实点击
+2. **设置页右上角那个 `×` 是关设置弹层的**,不是窗口按钮。要先 `location.hash = '#/'` 回到聊天页,`.controls` 里的三个按钮才是窗口控制(最小化 / 最大化 / 关闭)
+3. **表达式用 `--file` 传**:`cdp-eval.mjs` 注释里 "avoids every layer of shell quoting" 是实测结论 —— 内联表达式会被 shell 咬坏,报 `SyntaxError: Invalid or unexpected token`
 
 **工具链铁律**:用 `$repo\.tools\node22\node.exe`,**别用系统 Node 24**(`.npmrc` 里 `engine-strict=true` 会拒);**别试 `& pnpm.cmd`**(corepack 路径解析会炸),直接调 `node_modules\vitest\vitest.mjs` / `node_modules\typescript\bin\tsc` / `node_modules\@biomejs\biome\bin\biome`。
 
@@ -581,3 +639,4 @@ ACCEPTANCE PASSED - all steps succeeded
 | 10 | APK 签名**缺 v3**(只有 v1+v2) | 实测 `v3/v3.1/v4=false`。对 `minSdk 23` 覆盖完整,但**没有签名密钥轮换能力**。若将来要启用 v3,在 `android/app/build.gradle` 的 `signingConfigs` 里开 `enableV3Signing true` 并重签 —— 注意已安装用户仍靠同一密钥,换密钥必须换 `applicationId` |
 | 11 | `assets/public/stats.html` 占 **8.0 MB**(约 20%) | 构建统计页被打进了产物(它是上一版里 `mobile_safe_area` 字符串的唯一命中处)。不参与运行(入口不引用它),纯体积浪费。要清就在 `mobile:sync:android` 之后删掉它再 `cap sync`,或查是哪一步生成的 |
 | 12 | release APK 同时带 4 种 ABI(`arm64-v8a/armeabi-v7a/x86/x86_64`) | `aapt2 dump badging` 的 `native-code` 实测。含模拟器 ABI,体积有优化空间。非缺陷,分发给真机用户时可考虑只留前两种 |
+| 13 | **`quitOnClose` 改动还没进安装包**(打包被用户主动推迟) | `artifacts/Chatbox_by_JFYT-1.23.3-Setup.exe` 仍是 `8C9D541E…`(第 3.1 章那个哈希),**不含**这个开关;`51d1cf38` 目前只在 dev 里验过。要交付得重新 `pnpm package`,并同步更新第 3.1 章的 SHA256 与字节数 |
