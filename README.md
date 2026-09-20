@@ -13,6 +13,8 @@
 
 ## 下载
 
+从 [**Releases 页面**](https://github.com/JFYT-648/Chatbox-by-JFYT/releases/latest) 下载 —— 本次发布的两个文件如下:
+
 | 平台 | 文件 | 大小 | SHA256 |
 |---|---|---|---|
 | Windows | `Chatbox_by_JFYT-1.23.3-Setup.exe` | 233.75 MB | `CF17C7A98F854162A6551204DB65DC9AAF978902BF15E2CDD4D81BB88497BAF1` |
