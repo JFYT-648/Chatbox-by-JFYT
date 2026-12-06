@@ -283,7 +283,7 @@
     "sass": "^1.62.1",
     "sass-loader": "^13.3.1",
     "shell-env": "^4.0.1",
-    "shell-quote": "^1.10.0",
+    "shell-quote": "^1.12.0",
     "shiki": "^4.0.2",
     "sonner": "^2.0.3",
     "store": "^2.0.12",
@@ -383,7 +383,7 @@
       "handlebars": ">=4.7.9",
       "convict": ">=6.2.5",
       "fast-xml-parser": ">=5.5.7",
-      "shell-quote": "1.10.0"
+      "shell-quote": "1.12.0"
     }
   },
   "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319"
