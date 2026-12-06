@@ -327,7 +327,7 @@
     "@mozilla/readability": "^0.5.0",
     "@sentry/node": "^9.28.1",
     "auto-launch": "^5.0.6",
-    "chardet": "^2.1.0",
+    "chardet": "^2.2.0",
     "cohere-ai": "^7.17.1",
     "electron-debug": "^3.2.0",
     "electron-devtools-installer": "^3.2.0",
